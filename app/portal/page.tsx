@@ -3,10 +3,10 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import {
-  Activity, AlertTriangle, ArrowRight, ArrowUpRight, Bell, Building2, Check,
+  Activity, AlertTriangle, ArrowRight, ArrowUpRight, Bell, Bot, Building2, CalendarDays, Check,
   ChevronRight, CircleHelp, Clock3, FileText, Fingerprint, Globe2, History,
   Instagram, Link2, LockKeyhole, LogOut, Mail, Menu, MessageCircle, PlayCircle,
-  RefreshCw, Search, Settings, Shield, ShieldCheck, Smartphone, Sparkles,
+  Radio, RefreshCw, Search, Settings, Shield, ShieldCheck, SlidersHorizontal, Smartphone, Sparkles, ChartNoAxesCombined, Send, MessageSquare, Workflow,
   Trash2, UserRound, Users, X, Zap
 } from "lucide-react";
 
@@ -15,7 +15,7 @@ const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.
 const auth = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
 
 type Connection = { id: string; provider: string; account_name: string; scopes?: string[]; status?: string; connected_at: string };
-type Tab = "overview" | "connections" | "activity" | "reports" | "business" | "settings";
+type Tab = "overview" | "connections" | "social" | "bot" | "activity" | "reports" | "business" | "settings";
 
 const platforms = [
   { name: "Facebook Pages", provider: "meta", detail: "Authorize the Pages you manage using Meta's official sign-in.", icon: Users, status: "ready", mark: "f" },
@@ -49,8 +49,13 @@ export default function PortalPage() {
   const [loading, setLoading] = useState(true);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [filter, setFilter] = useState("all");
+  const [botPrefs, setBotPrefs] = useState({ enabled: true, commandOnly: true, privateReplies: true, groupQuiet: true, threatAlerts: true, linkScanning: true, mediaScanning: false, welcomeMessage: false, prefix: ".", replyMode: "commands", language: "auto" });
+  const [botSaved, setBotSaved] = useState(false);
+  const [postDraft, setPostDraft] = useState("");
+  const [postChannel, setPostChannel] = useState("instagram");
+  const [socialView, setSocialView] = useState("all");
 
-  const titles: Record<Tab, string> = { overview: "Overview", connections: "Connected accounts", activity: "Security activity", reports: "Private reports", business: "Business workspace", settings: "Account settings" };
+  const titles: Record<Tab, string> = { overview: "Overview", connections: "Connected accounts", social: "Social media management", bot: "Bot settings", activity: "Security activity", reports: "Private reports", business: "Business workspace", settings: "Account settings" };
   const initials = useMemo(() => email ? email.slice(0, 1).toUpperCase() : "F", [email]);
 
   async function load(accessToken: string) {
@@ -72,6 +77,10 @@ export default function PortalPage() {
     if (c?.response.ok) setConnections(c.data.connections || []);
     else if (c?.response.status === 503) setNotice(c.data.error || "Connected-account storage needs setup.");
   }
+
+  useEffect(() => {
+    try { const saved = localStorage.getItem("fraudguard-bot-preferences"); if (saved) setBotPrefs(current => ({ ...current, ...JSON.parse(saved) })); } catch { /* use safe defaults */ }
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -146,6 +155,12 @@ export default function PortalPage() {
     catch (e) { setNotice(e instanceof Error ? e.message : "Password could not be updated."); }
     finally { setBusy(false); }
   }
+  function saveBotPreferences(e: FormEvent) {
+    e.preventDefault();
+    try { localStorage.setItem("fraudguard-bot-preferences", JSON.stringify(botPrefs)); setBotSaved(true); setNotice("Bot preferences saved on this device. Connect the bot control API to apply them to live conversations."); window.setTimeout(() => setBotSaved(false), 2500); }
+    catch { setNotice("Could not save preferences in this browser."); }
+  }
+
   async function saveAlerts(e: FormEvent) {
     e.preventDefault(); setBusy(true);
     try {
@@ -161,6 +176,7 @@ export default function PortalPage() {
 
   const nav: { id: Tab; label: string; icon: any }[] = [
     { id: "overview", label: "Overview", icon: Activity }, { id: "connections", label: "Connect accounts", icon: Link2 },
+    { id: "social", label: "Social management", icon: ChartNoAxesCombined }, { id: "bot", label: "Bot settings", icon: Bot },
     { id: "activity", label: "Security activity", icon: History }, { id: "reports", label: "Private reports", icon: FileText },
     { id: "business", label: "Business space", icon: Building2 }, { id: "settings", label: "Account settings", icon: Settings }
   ];
