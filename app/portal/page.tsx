@@ -1,75 +1,217 @@
 "use client";
-import { FormEvent, useEffect, useState } from "react";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { ShieldCheck, FileText, Building2, Bell, History, Upload, LogOut, RefreshCw, AlertTriangle } from "lucide-react";
-import Link from "next/link";
+import {
+  Activity, AlertTriangle, ArrowRight, ArrowUpRight, Bell, Building2, Check,
+  ChevronRight, CircleHelp, Clock3, FileText, Fingerprint, Globe2, History,
+  Instagram, Link2, LockKeyhole, LogOut, Mail, Menu, MessageCircle, PlayCircle,
+  RefreshCw, Search, Settings, Shield, ShieldCheck, Smartphone, Sparkles,
+  Trash2, UserRound, Users, X, Zap
+} from "lucide-react";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-const auth = supabaseUrl && supabaseKey ? createClient(supabaseUrl,supabaseKey) : null;
+const auth = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+
+type Connection = { id: string; provider: string; account_name: string; scopes?: string[]; status?: string; connected_at: string };
+type Tab = "overview" | "connections" | "activity" | "reports" | "business" | "settings";
+
+const platforms = [
+  { name: "Facebook Pages", provider: "meta", detail: "Authorize the Pages you manage using Meta's official sign-in.", icon: Users, status: "ready", mark: "f" },
+  { name: "Instagram Professional", provider: "meta", detail: "For eligible Creator and Business profiles connected through Meta.", icon: Instagram, status: "ready", mark: "◎" },
+  { name: "YouTube", provider: "google", detail: "Connect Google to identify your channel and approved read-only data.", icon: PlayCircle, status: "ready", mark: "▶" },
+  { name: "WhatsApp Business", provider: "", detail: "Requires a Business Platform number, Meta app, webhooks and messaging permissions.", icon: MessageCircle, status: "setup", mark: "◉" },
+  { name: "Telegram", provider: "", detail: "A private assistant bot channel. Bot deployment and webhook setup are required.", icon: SendIcon, status: "setup", mark: "➤" },
+  { name: "TikTok", provider: "", detail: "Requires an approved TikTok developer app and Login Kit scopes.", icon: Smartphone, status: "setup", mark: "♪" },
+  { name: "X", provider: "", detail: "Requires an X developer project and an eligible API access tier.", icon: MessageCircle, status: "setup", mark: "𝕏" },
+  { name: "Threads", provider: "", detail: "Requires a Meta developer app configured for the Threads API.", icon: Globe2, status: "setup", mark: "@" },
+];
+
+function SendIcon(props: any) { return <ArrowUpRight {...props}/>; }
 
 export default function PortalPage() {
-  const [token,setToken] = useState("");
-  const [email,setEmail] = useState("");
-  const [reports,setReports] = useState<any[]>([]);
-  const [scans,setScans] = useState<any[]>([]);
-  const [orgs,setOrgs] = useState<any[]>([]);
-  const [reportId,setReportId] = useState("");
-  const [orgName,setOrgName] = useState("");
-  const [reportText,setReportText] = useState("");
-  const [category,setCategory] = useState("other");
-  const [file,setFile] = useState<File|null>(null);
-  const [digest,setDigest] = useState("instant");
-  const [notice,setNotice] = useState("");
-  const [busy,setBusy] = useState(false);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [token, setToken] = useState("");
+  const [email, setEmail] = useState("");
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [reports, setReports] = useState<any[]>([]);
+  const [scans, setScans] = useState<any[]>([]);
+  const [orgs, setOrgs] = useState<any[]>([]);
+  const [reportText, setReportText] = useState("");
+  const [category, setCategory] = useState("phishing");
+  const [orgName, setOrgName] = useState("");
+  const [digest, setDigest] = useState("instant");
+  const [newPassword, setNewPassword] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [connecting, setConnecting] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [filter, setFilter] = useState("all");
 
-  async function load(accessToken:string) {
-    const headers={Authorization:"Bearer "+accessToken};
-    const [r,s,o,a]=await Promise.all([
-      fetch("/api/reports",{headers}),fetch("/api/history",{headers}),fetch("/api/organizations",{headers}),fetch("/api/alerts",{headers})
+  const titles: Record<Tab, string> = { overview: "Overview", connections: "Connected accounts", activity: "Security activity", reports: "Private reports", business: "Business workspace", settings: "Account settings" };
+  const initials = useMemo(() => email ? email.slice(0, 1).toUpperCase() : "F", [email]);
+
+  async function load(accessToken: string) {
+    const headers = { Authorization: "Bearer " + accessToken };
+    const results = await Promise.allSettled([
+      fetch("/api/reports", { headers }), fetch("/api/history", { headers }),
+      fetch("/api/organizations", { headers }), fetch("/api/alerts", { headers }),
+      fetch("/api/social/connections", { headers })
     ]);
-    const [rd,sd,od,ad]=await Promise.all([r.json(),s.json(),o.json(),a.json()]);
-    if(r.ok)setReports(rd.reports||[]);
-    if(s.ok)setScans(sd.scans||[]);
-    if(o.ok)setOrgs(od.organizations||[]);
-    if(a.ok)setDigest(ad.preferences?.digest||"instant");
+    const read = async (item: PromiseSettledResult<Response>) => {
+      if (item.status !== "fulfilled") return null;
+      try { return { response: item.value, data: await item.value.json() }; } catch { return null; }
+    };
+    const [r,s,o,a,c] = await Promise.all(results.map(read));
+    if (r?.response.ok) setReports(r.data.reports || []);
+    if (s?.response.ok) setScans(s.data.scans || []);
+    if (o?.response.ok) setOrgs(o.data.organizations || []);
+    if (a?.response.ok) setDigest(a.data.preferences?.digest || "instant");
+    if (c?.response.ok) setConnections(c.data.connections || []);
+    else if (c?.response.status === 503) setNotice(c.data.error || "Connected-account storage needs setup.");
   }
-  useEffect(()=>{let active=true; if(auth){auth.auth.getSession().then(async ({data})=>{if(active&&data.session){setToken(data.session.access_token);setEmail(data.session.user.email||"");await load(data.session.access_token);}});} return ()=>{active=false;};},[]);
 
-  async function request(path:string,method:string,body?:any) {
-    const response=await fetch(path,{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:body===undefined?undefined:JSON.stringify(body)});
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error||"Request failed");
-    return data;
+  useEffect(() => {
+    let alive = true;
+    if (!auth) { setLoading(false); setNotice("Supabase authentication is not configured. Add the public Supabase URL and publishable key in Vercel."); return; }
+    auth.auth.getSession().then(async ({ data }) => {
+      if (!alive) return;
+      if (!data.session) { window.location.replace("/auth"); return; }
+      setToken(data.session.access_token);
+      setEmail(data.session.user.email || "");
+      await load(data.session.access_token);
+      if (alive) setLoading(false);
+    }).catch(() => { if (alive) { setLoading(false); window.location.replace("/auth"); } });
+    const { data: listener } = auth.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || !session) window.location.replace("/auth");
+      else { setToken(session.access_token); setEmail(session.user.email || ""); }
+    });
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("social_connected") || params.get("social_error")) {
+      setTab("connections");
+      setNotice(params.get("social_error") ? "Connection was not completed: " + params.get("social_error") : "Authorization returned. Refreshing your connected accounts.");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    return () => { alive = false; listener.subscription.unsubscribe(); };
+  }, []);
+
+  async function refresh() { if (!token) return; setBusy(true); try { await load(token); setNotice("Your account information has been refreshed."); } finally { setBusy(false); } }
+  async function connect(provider: "meta" | "google") {
+    setConnecting(provider); setNotice("");
+    try {
+      const response = await fetch("/api/social/connect", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ provider }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not start secure authorization.");
+      if (!data.authorization_url) throw new Error("The provider did not return an authorization URL.");
+      window.location.assign(data.authorization_url);
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Connection could not start."); setConnecting(""); }
   }
-  async function submitReport(e:FormEvent) {
-    e.preventDefault();setBusy(true);setNotice("");
-    try{await request("/api/reports","POST",{category,channel:"other",description:reportText});setReportText("");await load(token);setNotice("Private report submitted for review.");}
-    catch(err){setNotice(err instanceof Error?err.message:"Report failed.");}finally{setBusy(false);}
+  async function disconnect(id: string) {
+    if (!window.confirm("Disconnect this account and delete its stored FraudGuard authorization tokens?")) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/social/connections", { method: "DELETE", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ id }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not disconnect account.");
+      setConnections(items => items.filter(item => item.id !== id));
+      setNotice("Account disconnected. Also revoke FraudGuard from the platform's connected-app settings to fully remove access.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not disconnect account."); }
+    finally { setBusy(false); }
   }
-  async function createOrg(e:FormEvent) {
-    e.preventDefault();setBusy(true);setNotice("");
-    try{await request("/api/organizations","POST",{name:orgName});setOrgName("");await load(token);setNotice("Business workspace created.");}
-    catch(err){setNotice(err instanceof Error?err.message:"Workspace creation failed.");}finally{setBusy(false);}
+  async function signOut() { if (auth) await auth.auth.signOut(); window.location.replace("/auth"); }
+  async function submitReport(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const response = await fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ category, channel: "other", description: reportText }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "Report submission failed.");
+      setReportText(""); await load(token); setNotice("Your private report has been submitted for review.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Report submission failed."); }
+    finally { setBusy(false); }
   }
-  async function uploadEvidence(e:FormEvent) {
-    e.preventDefault();if(!file||!reportId)return;setBusy(true);setNotice("");
-    try{const form=new FormData();form.append("file",file);form.append("report_id",reportId);const response=await fetch("/api/evidence",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});const data=await response.json();if(!response.ok)throw new Error(data.error||"Upload failed.");setFile(null);setNotice(data.message);}
-    catch(err){setNotice(err instanceof Error?err.message:"Evidence upload failed.");}finally{setBusy(false);}
+  async function createOrg(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setNotice("");
+    try {
+      const response = await fetch("/api/organizations", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ name: orgName }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "Workspace creation failed.");
+      setOrgName(""); await load(token); setNotice("Business workspace created.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Workspace creation failed."); }
+    finally { setBusy(false); }
   }
-  async function saveAlerts(e:FormEvent) {
-    e.preventDefault();setBusy(true);
-    try{await request("/api/alerts","PUT",{email_alerts:true,high_risk_only:true,digest});setNotice("Alert preferences saved. Delivery still requires an email notification provider.");}
-    catch(err){setNotice(err instanceof Error?err.message:"Could not save alerts.");}finally{setBusy(false);}
+  async function savePassword(e: FormEvent) {
+    e.preventDefault(); if (!auth || newPassword.length < 8) { setNotice("Choose a password with at least 8 characters."); return; }
+    setBusy(true);
+    try { const { error } = await auth.auth.updateUser({ password: newPassword }); if (error) throw error; setNewPassword(""); setNotice("Your password has been updated."); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Password could not be updated."); }
+    finally { setBusy(false); }
   }
-  async function signOut(){if(auth)await auth.auth.signOut();setToken("");setEmail("");setReports([]);setScans([]);setOrgs([]);}
-  if(!token)return <main className="portal-shell"><section className="portal-login"><div className="auth-brand"><span><ShieldCheck size={25}/></span><b>Fraud<span>Guard</span></b></div><h1>Your security workspace</h1><p>Sign in to manage private reports, evidence, scan history, alerts and business workspaces.</p><Link className="primary-button" href="/auth">Sign in or create account</Link><Link className="portal-back" href="/">Back to dashboard</Link></section></main>;
-  return <main className="portal-shell"><header className="portal-header"><Link href="/" className="portal-logo"><ShieldCheck/> FraudGuard</Link><span>{email}</span><button className="secondary-button" onClick={signOut}><LogOut size={15}/> Sign out</button></header><div className="portal-content"><div className="page-intro"><div className="eyebrow"><span/> PRIVATE ACCOUNT CENTRE</div><h1>Your protection workspace.</h1><p>Manage your reports and security activity. Private by default.</p></div>{notice&&<div className="portal-notice" role="status">{notice}</div>}
-  <div className="portal-grid"><section className="surface-card"><div className="card-heading"><div><h3><FileText size={16}/> Submit a private report</h3><p>Send suspicious activity for moderation.</p></div></div><form onSubmit={submitReport} className="portal-form"><label>Category</label><select value={category} onChange={e=>setCategory(e.target.value)}><option value="other">Other</option><option value="phishing">Phishing</option><option value="impersonation">Impersonation</option><option value="investment">Investment scam</option><option value="payment">Payment / fake transfer</option><option value="romance">Romance scam</option><option value="job">Job scam</option></select><label>What happened?</label><textarea required minLength={12} maxLength={8000} rows={5} value={reportText} onChange={e=>setReportText(e.target.value)} placeholder="Describe the suspicious activity. Do not include passwords, PINs or OTPs."/><button className="primary-button" disabled={busy}>Submit report</button></form></section>
-  <section className="surface-card"><div className="card-heading"><div><h3><Building2 size={16}/> Business workspace</h3><p>Create a shared organisation space.</p></div></div><form onSubmit={createOrg} className="portal-form"><label>Business or organisation name</label><input required minLength={2} maxLength={120} value={orgName} onChange={e=>setOrgName(e.target.value)} placeholder="Your company name"/><button className="primary-button" disabled={busy}>Create workspace</button></form><div className="portal-list">{orgs.map(o=><div key={o.id}><b>{o.name}</b><span>{o.role}</span></div>)}{!orgs.length&&<small>No business workspaces yet.</small>}</div></section>
-  <section className="surface-card"><div className="card-heading"><div><h3><Upload size={16}/> Attach evidence</h3><p>Files are private and quarantined after upload.</p></div></div><form onSubmit={uploadEvidence} className="portal-form"><label>Choose your report</label><select value={reportId} onChange={e=>setReportId(e.target.value)}><option value="">Select a report</option>{reports.map(r=><option value={r.id} key={r.id}>{r.category} · {r.id.slice(0,8)}</option>)}</select><label>Evidence file (10 MB max)</label><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" onChange={e=>setFile(e.target.files?.[0]||null)}/><button className="primary-button" disabled={busy||!file||!reportId}>Upload to private quarantine</button></form><p className="portal-caution"><AlertTriangle size={14}/> Evidence is not malware-scanned yet. Do not upload sensitive credentials.</p></section>
-  <section className="surface-card"><div className="card-heading"><div><h3><Bell size={16}/> Alert preferences</h3><p>Choose your preferred alert frequency.</p></div></div><form onSubmit={saveAlerts} className="portal-form"><label>Digest frequency</label><select value={digest} onChange={e=>setDigest(e.target.value)}><option value="instant">Instant</option><option value="daily">Daily summary</option><option value="weekly">Weekly summary</option><option value="off">Off</option></select><button className="primary-button" disabled={busy}>Save preferences</button></form><p className="portal-caution">Preferences are saved. Email and push delivery require a notification provider and are not active yet.</p></section>
-  <section className="surface-card portal-wide"><div className="card-heading"><div><h3><History size={16}/> Scan history</h3><p>Recent scan summaries. Raw pasted content is not stored.</p></div><button className="secondary-button" onClick={()=>load(token)}><RefreshCw size={14}/> Refresh</button></div>{scans.length?scans.map(s=><div className="portal-history" key={s.id}><span className={"risk-pill "+s.risk_level}>{s.risk_level} risk</span><b>{s.scan_type} scan · {s.score}/100</b><small>{new Date(s.created_at).toLocaleString()}</small></div>):<p className="portal-empty">No saved scans yet. Sign-in scan results will appear here.</p>}</section>
-  <section className="surface-card portal-wide"><div className="card-heading"><div><h3><FileText size={16}/> Your incident reports</h3><p>Reports are private until reviewed and approved.</p></div><button className="secondary-button" onClick={()=>load(token)}><RefreshCw size={14}/> Refresh</button></div>{reports.length?reports.map(r=><div className="portal-history" key={r.id}><span className="setup-pill">{r.status.replaceAll("_"," ")}</span><b>{r.category}</b><small>{new Date(r.created_at).toLocaleString()}</small><p>{r.description}</p></div>):<p className="portal-empty">No reports submitted yet.</p>}</section>
-  </div><p className="portal-footnote">Integrations are not secretly connected. Configure WhatsApp Business, Meta and Telegram only through their official developer consoles and explicit account consent.</p></div></main>;
+  async function saveAlerts(e: FormEvent) {
+    e.preventDefault(); setBusy(true);
+    try {
+      const response = await fetch("/api/alerts", { method: "PUT", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ email_alerts: true, high_risk_only: true, digest }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "Could not save preferences.");
+      setNotice("Alert preferences saved. Delivery still requires an email notification provider.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not save preferences."); }
+    finally { setBusy(false); }
+  }
+
+  if (loading) return <main className="fg-dashboard-loading"><div className="fg-loading-mark"><ShieldCheck size={30}/></div><b>SECURING YOUR WORKSPACE</b><span>Loading your private account data…</span><i/></main>;
+  if (!token) return <main className="fg-dashboard-loading"><div className="fg-loading-mark"><ShieldCheck size={30}/></div><b>ACCOUNT CONFIGURATION REQUIRED</b><span>{notice || "Sign in to continue."}</span><a href="/auth">Open secure sign in <ArrowUpRight size={14}/></a></main>;
+
+  const nav: { id: Tab; label: string; icon: any }[] = [
+    { id: "overview", label: "Overview", icon: Activity }, { id: "connections", label: "Connect accounts", icon: Link2 },
+    { id: "activity", label: "Security activity", icon: History }, { id: "reports", label: "Private reports", icon: FileText },
+    { id: "business", label: "Business space", icon: Building2 }, { id: "settings", label: "Account settings", icon: Settings }
+  ];
+  const connectedCount = connections.length;
+  const activePlatforms = platforms.filter(p => p.status === "ready");
+  const visiblePlatforms = platforms.filter(p => filter === "all" || (filter === "ready" ? p.status === "ready" : p.status === "setup"));
+  const recentScans = scans.slice(0, 5);
+
+  return <main className="fg-dashboard">
+    {mobileMenu && <button className="fg-mobile-scrim" onClick={() => setMobileMenu(false)} aria-label="Close navigation"/>}
+    <aside className={"fg-sidebar " + (mobileMenu ? "open" : "")}>
+      <a className="fg-brand" href="/portal"><span><ShieldCheck size={22}/></span><b>FRAUD<span>GUARD</span></b><small>PERSONAL SECURITY OS</small></a>
+      <div className="fg-workspace-chip"><Fingerprint size={17}/><div><b>Personal workspace</b><small>Private account</small></div><span className="fg-online-dot"/></div>
+      <div className="fg-nav-label">WORKSPACE</div>
+      <nav>{nav.map(item => { const Icon = item.icon; return <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => { setTab(item.id); setMobileMenu(false); }}><Icon size={17}/>{item.label}{item.id === "connections" && <em>{connectedCount}</em>}</button>; })}</nav>
+      <div className="fg-sidebar-bottom"><div className="fg-help-card"><CircleHelp size={17}/><b>Stay one step ahead</b><p>Never share passwords, PINs, OTPs or recovery codes with anyone.</p></div><button className="fg-user-card" onClick={() => setTab("settings")}><span>{initials}</span><div><b>{email.split("@")[0]}</b><small>Manage your account</small></div><Settings size={15}/></button></div>
+    </aside>
+    <section className="fg-main">
+      <header className="fg-topbar"><button className="fg-menu-button" onClick={() => setMobileMenu(true)} aria-label="Open navigation"><Menu size={20}/></button><div className="fg-crumb">WORKSPACE <ChevronRight size={13}/><b>{titles[tab]}</b></div><div className="fg-top-actions"><span className="fg-secure-indicator"><i/> PRIVATE SESSION</span><button className="fg-icon-button" onClick={refresh} aria-label="Refresh account data" disabled={busy}><RefreshCw size={16}/></button><button className="fg-avatar" onClick={() => setTab("settings")}>{initials}</button></div></header>
+      <div className="fg-content">
+        <div className="fg-welcome"><div><div className="fg-eyebrow"><span/> YOUR PRIVATE SECURITY WORKSPACE</div><h1>{tab === "overview" ? "Good to see you." : titles[tab] + "."}</h1><p>{tab === "overview" ? "Your accounts, security activity and protection settings — all in one place." : "Manage your FraudGuard workspace and account preferences."}</p></div><button className="fg-refresh-button" onClick={refresh} disabled={busy}><RefreshCw size={14}/> Refresh</button></div>
+        {notice && <div className="fg-notice" role="status"><Shield size={16}/><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15}/></button></div>}
+
+        {tab === "overview" && <>
+          <section className="fg-hero"><div className="fg-hero-copy"><span className="fg-hero-tag"><Sparkles size={13}/> FRAUDGUARD COMMAND CENTRE</span><h2>Your digital life.<br/><em>Under your control.</em></h2><p>Connect eligible accounts, review your security history and keep your account settings in one private workspace.</p><button onClick={() => setTab("connections")}>Manage connected accounts <ArrowRight size={15}/></button><small><LockKeyhole size={12}/> Official authorization only · Revoke access anytime</small></div><div className="fg-hero-graphic"><div className="fg-orbit fg-orbit-a"/><div className="fg-orbit fg-orbit-b"/><div className="fg-shield"><ShieldCheck size={68}/></div><span className="fg-float fg-float-a"><Link2 size={14}/> ACCOUNT LINKS</span><span className="fg-float fg-float-b"><Activity size={14}/> SECURITY DATA</span></div></section>
+          <div className="fg-stats"><article><span><Link2 size={17}/></span><small>CONNECTED ACCOUNTS</small><b>{connectedCount}</b><em>{connectedCount ? "Authorized accounts" : "Connect your first account"}</em></article><article><span><History size={17}/></span><small>SCAN HISTORY</small><b>{scans.length}</b><em>Saved scan summaries</em></article><article><span><FileText size={17}/></span><small>PRIVATE REPORTS</small><b>{reports.length}</b><em>Reports in your workspace</em></article><article><span><Building2 size={17}/></span><small>BUSINESS SPACES</small><b>{orgs.length}</b><em>Organisations you manage</em></article></div>
+          <div className="fg-section-title"><div><h2>Account control centre</h2><p>Jump directly to the tools you need.</p></div><span>PERSONAL WORKSPACE</span></div>
+          <div className="fg-action-grid"><button onClick={() => setTab("connections")}><span><Link2 size={20}/></span><b>Connect social accounts</b><small>Authorize and manage eligible platforms</small><ArrowUpRight size={16}/></button><button onClick={() => setTab("activity")}><span><Activity size={20}/></span><b>Review security activity</b><small>See saved scans and account history</small><ArrowUpRight size={16}/></button><button onClick={() => setTab("reports")}><span><FileText size={20}/></span><b>Manage private reports</b><small>Submit and review incidents</small><ArrowUpRight size={16}/></button><button onClick={() => setTab("settings")}><span><Settings size={20}/></span><b>Account preferences</b><small>Update password and alerts</small><ArrowUpRight size={16}/></button></div>
+          <div className="fg-lower-grid"><section className="fg-panel"><div className="fg-panel-head"><div><h3>Connected identities</h3><p>Accounts authorized by you</p></div><button onClick={() => setTab("connections")}>Manage all <ArrowUpRight size={13}/></button></div>{connections.slice(0,3).length ? connections.slice(0,3).map(c=><div className="fg-mini-row" key={c.id}><span className="fg-mini-icon"><Globe2 size={16}/></span><div><b>{c.account_name}</b><small>{c.provider.toUpperCase()} · Connected {new Date(c.connected_at).toLocaleDateString()}</small></div><i>CONNECTED</i></div>) : <div className="fg-empty-inline"><Link2 size={19}/><b>No accounts connected yet</b><small>Connect an eligible social account to get started.</small><button onClick={() => setTab("connections")}>Connect an account <ArrowRight size={13}/></button></div>}</section><section className="fg-panel"><div className="fg-panel-head"><div><h3>Recent activity</h3><p>Latest saved scan summaries</p></div><button onClick={() => setTab("activity")}>View history <ArrowUpRight size={13}/></button></div>{recentScans.length ? recentScans.slice(0,3).map(s=><div className="fg-mini-row" key={s.id}><span className="fg-mini-icon warning"><Shield size={16}/></span><div><b>{s.scan_type} scan · {s.score}/100</b><small>{new Date(s.created_at).toLocaleString()}</small></div><i className="fg-risk">{s.risk_level}</i></div>) : <div className="fg-empty-inline"><Clock3 size={19}/><b>No saved activity</b><small>Completed scans will appear here when history is stored.</small></div>}</section></div>
+          <div className="fg-disclaimer"><AlertTriangle size={15}/><p><b>Transparency matters.</b> A connected social account does not automatically grant access to private messages. FraudGuard only receives data explicitly approved by each platform. Continuous inbox monitoring and automatic threat alerts are not active unless the relevant integrations are configured.</p></div>
+        </>}
+
+        {tab === "connections" && <>
+          <section className="fg-connect-hero"><div><span className="fg-hero-tag"><LockKeyhole size={13}/> OFFICIAL PLATFORM AUTHORIZATION</span><h2>One secure place<br/>for your <em>social accounts.</em></h2><p>Connect accounts through each platform's official sign-in. FraudGuard never asks you to enter your social-media password.</p><div className="fg-benefits"><span><Check size={13}/> You approve access</span><span><Check size={13}/> Permission-limited</span><span><Check size={13}/> Disconnect anytime</span></div></div><div className="fg-connect-art"><div><ShieldCheck size={57}/></div><span>YOUR ACCOUNTS · YOUR CONTROL</span></div></section>
+          <div className="fg-section-title"><div><h2>Your connected accounts</h2><p>{connectedCount} authorized account{connectedCount === 1 ? "" : "s"} linked to this profile.</p></div><span>{connectedCount} CONNECTED</span></div>
+          <div className="fg-connected-list">{connections.length ? connections.map(c=><article key={c.id}><span className="fg-connected-icon"><Globe2 size={19}/></span><div><b>{c.account_name}</b><small>{c.provider.toUpperCase()} · Added {new Date(c.connected_at).toLocaleDateString()} · {c.scopes?.length || 0} approved permissions</small></div><i><span/> ACTIVE</i><button onClick={() => disconnect(c.id)} disabled={busy}><Trash2 size={14}/> Disconnect</button></article>) : <div className="fg-empty-inline"><Link2 size={23}/><b>Your connected account list is empty</b><small>Choose an eligible platform below to start a secure authorization flow.</small></div>}</div>
+          <div className="fg-section-title"><div><h2>Available platforms</h2><p>Connect now or review the requirements for other channels.</p></div><span>8 INTEGRATIONS</span></div>
+          <div className="fg-filter">{[{id:"all",label:"All platforms"},{id:"ready",label:"Connect now"},{id:"setup",label:"Setup required"}].map(f=><button key={f.id} className={filter===f.id?"selected":""} onClick={()=>setFilter(f.id)}>{f.label}</button>)}</div>
+          <div className="fg-platform-grid">{visiblePlatforms.map(p=>{const Icon=p.icon;return <article key={p.name}><div className="fg-platform-top"><span className={"fg-platform-icon "+p.name.toLowerCase().split(" ")[0]}><Icon size={22}/></span><i className={p.status==="ready"?"ready":"pending"}>{p.status==="ready"?"OAUTH AVAILABLE":"SETUP REQUIRED"}</i></div><h3>{p.name}</h3><p>{p.detail}</p>{p.status==="ready"?<button onClick={()=>connect(p.provider as "meta"|"google")} disabled={!!connecting}>{connecting===p.provider?"Opening secure sign-in…":"Connect "+p.name}<ArrowUpRight size={14}/></button>:<button className="disabled" disabled><LockKeyhole size={13}/> {p.name==="WhatsApp Business"||p.name==="Telegram"?"Channel configuration required":"Developer approval required"}</button>}</article>})}</div>
+          <div className="fg-disclaimer"><ShieldCheck size={16}/><p>Disconnecting here deletes FraudGuard's stored token record. For full revocation, also remove FraudGuard from the platform's connected-app or business settings. API permissions vary by provider.</p></div>
+        </>}
+
+        {tab === "activity" && <><div className="fg-section-title"><div><h2>Security activity</h2><p>Your saved scan summaries and workspace events.</p></div><span>{scans.length} SAVED SCANS</span></div><section className="fg-panel">{recentScans.length ? scans.map(s=><div className="fg-history-row" key={s.id}><span className="fg-mini-icon warning"><Shield size={17}/></span><div><b>{s.scan_type} scan</b><small>{new Date(s.created_at).toLocaleString()}</small></div><strong>{s.score}/100</strong><i>{s.risk_level} risk</i></div>) : <div className="fg-empty-inline"><History size={22}/><b>No saved scans yet</b><small>When scan history is available, your saved summaries will appear here.</small></div>}</section><div className="fg-disclaimer"><AlertTriangle size={15}/><p>Only saved scan summaries are shown. Raw pasted message content is not stored in this history.</p></div></>}
+
+        {tab === "reports" && <><div className="fg-section-title"><div><h2>Private incident reports</h2><p>Submit suspicious activity and review reports tied to your account.</p></div><span>{reports.length} REPORTS</span></div><div className="fg-two-col"><section className="fg-panel"><h3>Submit a private report</h3><p>Do not include passwords, PINs or one-time codes.</p><form className="fg-form" onSubmit={submitReport}><label>Report category</label><select value={category} onChange={e=>setCategory(e.target.value)}><option value="phishing">Phishing</option><option value="impersonation">Impersonation</option><option value="investment">Investment scam</option><option value="payment">Payment / fake transfer</option><option value="romance">Romance scam</option><option value="job">Job scam</option><option value="other">Other</option></select><label>What happened?</label><textarea required minLength={12} maxLength={8000} rows={5} value={reportText} onChange={e=>setReportText(e.target.value)} placeholder="Describe the suspicious activity…"/><button disabled={busy}>Submit private report <ArrowUpRight size={14}/></button></form></section><section className="fg-panel"><h3>Your submitted reports</h3>{reports.length?reports.map(r=><div className="fg-report-row" key={r.id}><b>{r.category}</b><i>{String(r.status).replaceAll("_"," ")}</i><small>{new Date(r.created_at).toLocaleString()}</small><p>{r.description}</p></div>):<div className="fg-empty-inline"><FileText size={20}/><b>No reports submitted</b><small>Your private reports will be listed here.</small></div>}</section></div></>}
+
+        {tab === "business" && <><div className="fg-section-title"><div><h2>Business workspace</h2><p>Create a separate space for your organisation.</p></div><span>{orgs.length} WORKSPACES</span></div><div className="fg-two-col"><section className="fg-panel"><h3>Create an organisation</h3><p>Set up a workspace for business security administration.</p><form className="fg-form" onSubmit={createOrg}><label>Business or organisation name</label><input required minLength={2} maxLength={120} value={orgName} onChange={e=>setOrgName(e.target.value)} placeholder="Your company name"/><button disabled={busy}>Create workspace <ArrowUpRight size={14}/></button></form></section><section className="fg-panel"><h3>Your organisations</h3>{orgs.length?orgs.map(o=><div className="fg-report-row" key={o.id}><b>{o.name}</b><i>{o.role}</i></div>):<div className="fg-empty-inline"><Building2 size={20}/><b>No business spaces yet</b><small>Create one to get started.</small></div>}</section></div></>}
+
+        {tab === "settings" && <><div className="fg-settings-grid"><section className="fg-panel fg-profile-panel"><div className="fg-profile-avatar">{initials}</div><div><span className="fg-hero-tag">ACCOUNT IDENTITY</span><h2>{email.split("@")[0]}</h2><p>{email}</p><small><ShieldCheck size={13}/> Signed-in account · Private session</small></div></section><section className="fg-panel"><div className="fg-panel-head"><div><h3><LockKeyhole size={16}/> Change password</h3><p>Choose a strong password you do not reuse elsewhere.</p></div></div><form className="fg-form" onSubmit={savePassword}><label>New password</label><input type="password" minLength={8} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="At least 8 characters"/><button disabled={busy}>Update password <ArrowUpRight size={14}/></button></form></section><section className="fg-panel"><div className="fg-panel-head"><div><h3><Bell size={16}/> Alert preferences</h3><p>Choose the summary frequency saved to your account.</p></div></div><form className="fg-form" onSubmit={saveAlerts}><label>Digest frequency</label><select value={digest} onChange={e=>setDigest(e.target.value)}><option value="instant">Instant</option><option value="daily">Daily summary</option><option value="weekly">Weekly summary</option><option value="off">Off</option></select><button disabled={busy}>Save preferences <ArrowUpRight size={14}/></button></form><small className="fg-muted-note">Email and push delivery require a notification provider and are not active yet.</small></section><section className="fg-panel fg-danger-panel"><div><h3><LogOut size={16}/> Sign out of FraudGuard</h3><p>End this session on the current device.</p></div><button onClick={signOut}><LogOut size={15}/> Sign out</button></section></div><div className="fg-disclaimer"><LockKeyhole size={15}/><p>Your password is managed by Supabase Authentication. FraudGuard does not store your plain-text password. To revoke social access, use Connected accounts and the platform's own connected-app settings.</p></div></>}
+        <footer className="fg-footer"><span>© 2026 FraudGuard Security</span><span><ShieldCheck size={13}/> PRIVATE BY DESIGN</span><a href="https://supabase.com/docs/guides/auth" target="_blank" rel="noreferrer">Authentication help <ArrowUpRight size={12}/></a></footer>
+      </div>
+    </section>
+  </main>;
 }
