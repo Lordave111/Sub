@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { supabase } from "@/lib/server";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 type ScanType = "message" | "link" | "investment";
 type Signal = { title: string; detail: string; severity: "high" | "medium" | "low"; points: number };
@@ -50,6 +51,8 @@ function inspectUrl(raw: string): Signal[] {
 }
 
 export async function POST(request: Request) {
+  const rate = await enforceRateLimit(request, "scamshield-scan", 20, 60);
+  if (!rate.allowed) return NextResponse.json({ error: "Too many checks in a short time. Please wait a moment and try again." }, { status: 429, headers: { "Retry-After": String(rate.retryAfter), "Cache-Control": "no-store" } });
   try {
     const body = await request.json();
     const content = typeof body.content === "string" ? body.content.trim() : "";
