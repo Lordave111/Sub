@@ -24,8 +24,15 @@ type ScanResult = {
 };
 
 const navGroups = [
-  { label: "ACCOUNT SETUP", items: [
-    { id: "connections", label: "Connect your accounts", icon: Link2, tag: "START" },
+  { label: "PROTECTION", items: [
+    { id: "overview", label: "Security overview", icon: LayoutDashboard },
+    { id: "scanner", label: "Scam checker", icon: ShieldAlert, tag: "AI" },
+    { id: "reports", label: "Threat intelligence", icon: Activity },
+  ]},
+  { label: "YOUR WORKSPACE", items: [
+    { id: "connections", label: "Connected accounts", icon: Link2 },
+    { id: "business", label: "Business protection", icon: Building2 },
+    { id: "activity", label: "Security activity", icon: Clock3 },
   ]},
 ];
 
@@ -49,7 +56,7 @@ function BrandMark({ brand }: { brand: string }) {
 }
 
 export default function Home() {
-  const [active, setActive] = useState("connections");
+  const [active, setActive] = useState("overview");
   const [mobileNav, setMobileNav] = useState(false);
   const [scanInput, setScanInput] = useState("");
   const [scanType, setScanType] = useState<"message" | "link" | "investment">("message");
@@ -66,7 +73,7 @@ export default function Home() {
   const [socialNotice, setSocialNotice] = useState("");
   const [connectingProvider, setConnectingProvider] = useState("");
   const [platformFilter, setPlatformFilter] = useState("all");
-  const [chatMessages, setChatMessages] = useState<{role:"assistant"|"user";content:string;sources?:{title:string;uri:string}[]}[]>([{role:"assistant",content:"Hi! I’m your FraudSafe assistant. I can help assess suspicious messages and links, research public websites and portfolios, find publicly listed skills and projects, explain topics, and give practical next steps. I’ll include source links when I search the web."}]);
+  const [chatMessages, setChatMessages] = useState<{role:"assistant"|"user";content:string;sources?:{title:string;uri:string}[]}[]>([{role:"assistant",content:"Hi! I’m your ScamShield assistant. I can help assess suspicious messages and links, research public websites and portfolios, find publicly listed skills and projects, explain topics, and give practical next steps. I’ll include source links when I search the web."}]);
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
 
@@ -99,13 +106,13 @@ export default function Home() {
   async function disconnectSocialAccount(id: string) {
     const session = fraudGuardAuth ? (await fraudGuardAuth.auth.getSession()).data.session : null;
     if (!session?.access_token) { window.location.href = "/auth"; return; }
-    if (!window.confirm("Remove this connection and delete its stored authorization tokens from FraudGuard?")) return;
+    if (!window.confirm("Remove this connection and delete its stored authorization tokens from ScamShield?")) return;
     try {
       const response = await fetch("/api/social/connections", { method: "DELETE", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: JSON.stringify({ id }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not disconnect account.");
       setSocialConnections((items) => items.filter((item) => item.id !== id));
-      setSocialNotice("Connection removed and stored tokens deleted. You can also revoke FraudGuard in the platform's connected-app settings.");
+      setSocialNotice("Connection removed and stored tokens deleted. You can also revoke ScamShield in the platform's connected-app settings.");
     } catch (error) { setSocialNotice(error instanceof Error ? error.message : "Could not disconnect account."); }
   }
 
@@ -153,7 +160,7 @@ export default function Home() {
 
   const pageTitle = useMemo(() => {
     const titles: Record<string, string> = {
-      overview: "Security overview", scanner: "FraudSafe chat assistant", reports: "Threat intelligence",
+      overview: "Security overview", scanner: "ScamShield chat assistant", reports: "Threat intelligence",
       connections: "Connected accounts", business: "Business protection", activity: "Security activity"
     };
     return titles[active] || "Security overview";
@@ -164,7 +171,7 @@ export default function Home() {
     setError("");
     setResult(null);
     if (scanInput.trim().length < 8) {
-      setError("Paste a longer message or a complete link so FraudGuard can inspect it.");
+      setError("Paste a longer message or a complete link so ScamShield can inspect it.");
       return;
     }
     setScanning(true);
@@ -188,7 +195,7 @@ export default function Home() {
   async function copyResult() {
     if (!result) return;
     const text = [
-      "FraudGuard scan",
+      "ScamShield scan",
       "Risk: " + result.level.toUpperCase() + " (" + result.score + "/100)",
       result.verdict,
       result.summary,
@@ -260,7 +267,7 @@ export default function Home() {
         </div>
         <div className="profile-row">
           <div className="avatar">FG</div>
-          <div><b>FraudGuard guest</b><small><a href="/auth">Sign in or create account</a></small></div>
+          <div><b>ScamShield guest</b><small><a href="/auth">Sign in or create account</a></small></div>
           <Settings size={17}/>
         </div>
       </aside>
@@ -300,7 +307,7 @@ export default function Home() {
             </section>
             <section className="safety-studio">
               <div className="studio-heading">
-                <div><span className="studio-kicker"><Sparkles size={14}/> YOUR PERSONAL FRAUD RADAR</span><h2>Make your next move a <em>safe one.</em></h2><p>Choose a situation. FraudSafe will guide you to the right check and show you what to do next.</p></div>
+                <div><span className="studio-kicker"><Sparkles size={14}/> YOUR PERSONAL FRAUD RADAR</span><h2>Make your next move a <em>safe one.</em></h2><p>Choose a situation. ScamShield will guide you to the right check and show you what to do next.</p></div>
                 <div className="radar-visual" aria-label="Animated security radar"><span className="radar-ring ring-one"/><span className="radar-ring ring-two"/><span className="radar-sweep"/><span className="radar-core"><ShieldCheck size={27}/></span><i className="radar-blip blip-one"/><i className="radar-blip blip-two"/></div>
               </div>
               <div className="scenario-grid">
@@ -334,20 +341,20 @@ export default function Home() {
           </>}
 
           {active === "scanner" && <>
-            <div className="page-intro"><div className="eyebrow"><span/> YOUR PRIVATE SECURITY COMPANION</div><h1>Chat with FraudSafe.</h1><p>Your personal AI security chat. Ask questions naturally, paste suspicious messages or links, and get practical safety guidance.</p></div>
+            <div className="page-intro"><div className="eyebrow"><span/> YOUR PRIVATE SECURITY COMPANION</div><h1>Chat with ScamShield.</h1><p>Your personal AI security chat. Ask questions naturally, paste suspicious messages or links, and get practical safety guidance.</p></div>
             <section className="private-chat-shell surface-card">
-              <div className="private-chat-head"><div className="chat-avatar"><ShieldCheck size={22}/></div><div><b>FraudSafe AI</b><small><i/> Private conversation · only content you send is analysed</small></div><span className="private-lock"><LockKeyhole size={14}/> PRIVATE</span></div>
+              <div className="private-chat-head"><div className="chat-avatar"><ShieldCheck size={22}/></div><div><b>ScamShield AI</b><small><i/> Private conversation · only content you send is analysed</small></div><span className="private-lock"><LockKeyhole size={14}/> PRIVATE</span></div>
               <div className="private-chat-messages" aria-live="polite">
                 {chatMessages.map((message,index)=><div key={index} className={message.role==="user"?"chat-bubble-row user-row":"chat-bubble-row"}><span className="chat-bubble-avatar">{message.role==="user"?"YOU":<ShieldCheck size={15}/>}</span><div className={message.role==="user"?"chat-bubble user-bubble":"chat-bubble assistant-bubble"}><div className="chat-message-text">{message.content}</div>{message.sources?.length ? <div className="chat-source-list"><b>Sources</b>{message.sources.map((source,sourceIndex)=><a key={source.uri+sourceIndex} href={source.uri} target="_blank" rel="noreferrer"><ExternalLink size={12}/>{source.title}</a>)}</div> : null}</div></div>)}
-                {chatBusy && <div className="chat-typing"><span/><span/><span/> FraudSafe is reviewing your message…</div>}
+                {chatBusy && <div className="chat-typing"><span/><span/><span/> ScamShield is reviewing your message…</div>}
               </div>
-              <form className="private-chat-composer" onSubmit={sendPrivateChat}><textarea aria-label="Message FraudSafe" rows={2} value={chatInput} onChange={(e)=>setChatInput(e.target.value)} placeholder="Ask about a suspicious message, link, payment request or account alert…" maxLength={5000}/><button className="primary-button" type="submit" disabled={chatBusy||!chatInput.trim()}><Send size={16}/> {chatBusy?"Thinking…":"Send message"}</button></form>
+              <form className="private-chat-composer" onSubmit={sendPrivateChat}><textarea aria-label="Message ScamShield" rows={2} value={chatInput} onChange={(e)=>setChatInput(e.target.value)} placeholder="Ask about a suspicious message, link, payment request or account alert…" maxLength={5000}/><button className="primary-button" type="submit" disabled={chatBusy||!chatInput.trim()}><Send size={16}/> {chatBusy?"Thinking…":"Send message"}</button></form>
               <p className="chat-safety-footnote"><LockKeyhole size={13}/> Don't send passwords, OTPs, PINs, recovery codes or full payment details. AI checks can be wrong; verify important claims independently.</p>
             </section>
             <div className="chat-suggestion-grid">
               {["Find a public portfolio and list this person’s skills and projects.","Research a company and summarize what it does with sources.","Someone says my account will be blocked unless I pay. Is this a scam?","Can you check this suspicious link?","What should I do if I shared an OTP?"].map((prompt)=><button key={prompt} className="chat-suggestion" onClick={()=>setChatInput(prompt)}><Sparkles size={14}/>{prompt}</button>)}
             </div>
-            <div className="chat-privacy-panel"><ShieldCheck size={19}/><div><b>Your connected accounts stay under your control</b><p>Connecting an account does not give FraudSafe unrestricted access to private DMs. This chat only analyses what you deliberately send here and data available through approved platform permissions.</p></div></div>
+            <div className="chat-privacy-panel"><ShieldCheck size={19}/><div><b>Your connected accounts stay under your control</b><p>Connecting an account does not give ScamShield unrestricted access to private DMs. This chat only analyses what you deliberately send here and data available through approved platform permissions.</p></div></div>
           </>}
  
           {active === "reports" && <>
@@ -361,9 +368,9 @@ export default function Home() {
           </>}
 
           {active === "connections" && <>
-            <div className="page-intro"><div className="eyebrow"><span/> START HERE · CONNECT YOUR SOCIALS</div><h1>Protect every social account.</h1><p>Connect your eligible social accounts here. FraudGuard is designed to deliver its assistant inside supported inboxes and DMs; channel access activates only after the platform integration and permissions are configured.</p></div>
+            <div className="page-intro"><div className="eyebrow"><span/> START HERE · CONNECT YOUR SOCIALS</div><h1>Protect every social account.</h1><p>Connect your eligible social accounts here. ScamShield is designed to deliver its assistant inside supported inboxes and DMs; channel access activates only after the platform integration and permissions are configured.</p></div>
             <div className="social-connect-hero surface-card">
-              <div className="social-connect-copy"><span className="secure-tag"><ShieldCheck size={14}/> PRIVATE BY DESIGN</span><h2>One place to manage<br/><span>your digital identity.</span></h2><p>Authorize each platform through its official sign-in. FraudGuard never asks for your social-media password. Inbox assistance is limited to channels and message permissions the platform explicitly approves.</p><div className="social-benefits"><span><Check size={14}/> Official sign-in only</span><span><Check size={14}/> Read-only where available</span><span><Check size={14}/> Revoke access anytime</span></div></div>
+              <div className="social-connect-copy"><span className="secure-tag"><ShieldCheck size={14}/> PRIVATE BY DESIGN</span><h2>One place to manage<br/><span>your digital identity.</span></h2><p>Authorize each platform through its official sign-in. ScamShield never asks for your social-media password. Inbox assistance is limited to channels and message permissions the platform explicitly approves.</p><div className="social-benefits"><span><Check size={14}/> Official sign-in only</span><span><Check size={14}/> Read-only where available</span><span><Check size={14}/> Revoke access anytime</span></div></div>
               <div className="social-connect-art"><div className="social-orbit"><ShieldCheck size={58}/></div><span className="social-chip chip-a"><Activity size={14}/> Account signals</span><span className="social-chip chip-b"><Bell size={14}/> Private alerts</span></div>
             </div>
             <div className="social-metrics-grid">
@@ -372,7 +379,7 @@ export default function Home() {
               <article className="social-metric"><span className="metric-icon"><LockKeyhole size={17}/></span><div><small>ACCESS CONTROL</small><b>Revocable</b><em>Disconnect whenever you choose</em></div></article>
               <article className="social-metric"><span className="metric-icon"><Zap size={17}/></span><div><small>INBOX ASSISTANT</small><b>Channel setup</b><em>Requires approved DM integration</em></div></article>
             </div>
-            <div className="section-heading"><div><h3>Connected identities</h3><p>Accounts currently authorized for this FraudSafe profile</p></div><span className="demo-label">{socialConnections.length} CONNECTED</span></div>
+            <div className="section-heading"><div><h3>Connected identities</h3><p>Accounts currently authorized for this ScamShield profile</p></div><span className="demo-label">{socialConnections.length} CONNECTED</span></div>
             {socialNotice && <p className="social-status-message" role="status"><Shield size={15}/>{socialNotice}</p>}
             <div className="connected-social-list">{socialConnections.length ? socialConnections.map((connection) => <div className="connected-social-row" key={connection.id}><span className="integration-icon"><ShieldCheck size={19}/></span><div><b>{connection.account_name}</b><small>{String(connection.provider).toUpperCase()} · Connected {new Date(connection.connected_at).toLocaleDateString()} · {connection.scopes?.length || 0} permissions</small></div><span className="connected-state"><i/> Authorized</span><button onClick={() => disconnectSocialAccount(connection.id)}>Disconnect</button></div>) : <div className="connection-empty"><Link2 size={20}/><b>No accounts connected yet</b><span>Connect your first eligible account below. You will be redirected to the platform to approve access.</span></div>}</div>
             <div className="section-heading platform-heading"><div><h3>Platform integrations</h3><p>Choose a network and review its connection requirements</p></div><span className="demo-label">8 PLATFORMS</span></div>
@@ -382,15 +389,15 @@ export default function Home() {
                 {name:"Facebook Pages",brand:"facebook",desc:"Authorize Pages you manage. Available signals depend on approved Page permissions and the assets you select.",icon:Users,provider:"meta",mode:"available",label:"Meta authorization",capability:"Page identity · Page insights",tone:"blue"},
                 {name:"Instagram Professional",brand:"instagram",desc:"For eligible Creator and Business profiles. Personal Instagram accounts are not supported by this API flow.",icon:Smartphone,provider:"meta",mode:"available",label:"Meta authorization",capability:"Professional profile · Supported media",tone:"pink"},
                 {name:"YouTube",brand:"youtube",desc:"Connect your Google account to identify your channel and access supported channel data with read-only scope.",icon:PlayCircle,provider:"google",mode:"available",label:"Google authorization",capability:"Channel identity · Channel data",tone:"red"},
-                {name:"WhatsApp Business",brand:"whatsapp",desc:"Requires a WhatsApp Business Platform number, Meta business setup, webhook subscription and messaging permissions.",icon:MessageCircle,provider:"none",mode:"setup",label:"Business onboarding",capability:"Dedicated FraudSafe chat · Webhook alerts",tone:"green"},
-                {name:"Telegram",brand:"telegram",desc:"FraudSafe works as a dedicated bot chat. Users message the bot directly to scan content and receive private advice.",icon:Send,provider:"none",mode:"setup",label:"Bot setup",capability:"Private AI assistant chat",tone:"cyan"},
+                {name:"WhatsApp Business",brand:"whatsapp",desc:"Requires a WhatsApp Business Platform number, Meta business setup, webhook subscription and messaging permissions.",icon:MessageCircle,provider:"none",mode:"setup",label:"Business onboarding",capability:"Dedicated ScamShield chat · Webhook alerts",tone:"green"},
+                {name:"Telegram",brand:"telegram",desc:"ScamShield works as a dedicated bot chat. Users message the bot directly to scan content and receive private advice.",icon:Send,provider:"none",mode:"setup",label:"Bot setup",capability:"Private AI assistant chat",tone:"cyan"},
                 {name:"TikTok",brand:"tiktok",desc:"Requires a TikTok developer app, approved Login Kit and authorized scopes before account connection can be enabled.",icon:PlayCircle,provider:"none",mode:"setup",label:"Developer approval",capability:"Approved profile signals only",tone:"pink"},
                 {name:"X",brand:"x",desc:"Requires an X developer project, OAuth configuration and access to the relevant API tier and scopes.",icon:MessageCircle,provider:"none",mode:"setup",label:"Developer approval",capability:"Approved account signals only",tone:"light"},
                 {name:"Threads",brand:"threads",desc:"Requires a Meta developer app configured for Threads API and the specific account permissions it supports.",icon:Globe2,provider:"none",mode:"setup",label:"Threads API setup",capability:"Supported profile and content signals",tone:"light"}
               ].filter(item=>platformFilter==="all"||(platformFilter==="available"?item.mode==="available":item.mode==="setup")).map((item) => {const Icon=item.icon;return <article className="surface-card integration-card social-card platform-card" key={item.name}><div className="integration-top"><span className={"platform-logo "+item.tone}><BrandMark brand={item.brand}/></span><span className={item.mode==="available"?"platform-ready":"platform-pending"}>{item.mode==="available"?"OAuth available":"Setup required"}</span></div><h3>{item.name}</h3><p>{item.desc}</p><div className="platform-capability"><ShieldCheck size={13}/><span>{item.capability}</span></div>{item.mode==="available"?<button className="secondary-button" disabled={!!connectingProvider} onClick={()=>startSocialConnect(item.provider as "meta"|"google")}>{connectingProvider===item.provider?"Opening secure sign-in…":"Connect "+item.name}<ArrowUpRight size={14}/></button>:<button className="secondary-button setup-button" disabled><LockKeyhole size={13}/> {item.label}</button>}</article>})}
             </div>
-            <div className="coverage-panel surface-card"><div className="coverage-heading"><div><h3>What FraudSafe can actually protect</h3><p>Coverage depends on each platform's official API and permissions.</p></div><span className="demo-label">TRANSPARENT ACCESS</span></div><div className="coverage-grid"><div><span className="coverage-icon"><MessageCircle size={17}/></span><b>Assistant in supported inboxes</b><p>Private advice can be delivered through a configured WhatsApp Business or Telegram bot channel.</p><em className="coverage-limited">Channel setup required</em></div><div><span className="coverage-icon"><Globe2 size={17}/></span><b>Connected account data</b><p>Only the profile, content or business signals the platform approves.</p><em className="coverage-limited">Permission dependent</em></div><div><span className="coverage-icon"><Fingerprint size={17}/></span><b>Private DMs in other chats</b><p>Not automatically readable through social OAuth. Android notification previews are a separate opt-in feature.</p><em className="coverage-off">Not available by default</em></div></div></div>
-            <div className="integration-note"><LockKeyhole size={18}/><div><b>Your account stays in control.</b><p>FraudSafe is designed to warn and advise, not impersonate you. It will not message your friends, reply to other conversations, change account settings or block people. You approve each connection and can revoke it at any time.</p></div></div>
+            <div className="coverage-panel surface-card"><div className="coverage-heading"><div><h3>What ScamShield can actually protect</h3><p>Coverage depends on each platform's official API and permissions.</p></div><span className="demo-label">TRANSPARENT ACCESS</span></div><div className="coverage-grid"><div><span className="coverage-icon"><MessageCircle size={17}/></span><b>Assistant in supported inboxes</b><p>Private advice can be delivered through a configured WhatsApp Business or Telegram bot channel.</p><em className="coverage-limited">Channel setup required</em></div><div><span className="coverage-icon"><Globe2 size={17}/></span><b>Connected account data</b><p>Only the profile, content or business signals the platform approves.</p><em className="coverage-limited">Permission dependent</em></div><div><span className="coverage-icon"><Fingerprint size={17}/></span><b>Private DMs in other chats</b><p>Not automatically readable through social OAuth. Android notification previews are a separate opt-in feature.</p><em className="coverage-off">Not available by default</em></div></div></div>
+            <div className="integration-note"><LockKeyhole size={18}/><div><b>Your account stays in control.</b><p>ScamShield is designed to warn and advise, not impersonate you. It will not message your friends, reply to other conversations, change account settings or block people. You approve each connection and can revoke it at any time.</p></div></div>
           </>}
  
           {active === "business" && <>
@@ -404,7 +411,7 @@ export default function Home() {
             <div className="page-intro"><div className="eyebrow"><span/> AUDIT & MONITORING</div><h1>Security activity.</h1><p>Review scans and account events as they become available.</p></div>
             <section className="surface-card empty-state"><div className="empty-icon"><Clock3 size={28}/></div><h3>No activity recorded</h3><p>Your scan history will appear here after account sign-in and secure history storage are implemented. This preview does not retain scan content.</p><button className="primary-button" onClick={() => navigate("scanner")}><Search size={16}/> Run a scan</button></section>
           </>}
-          <footer className="footer"><span>© 2026 FraudGuard Security</span><span><ShieldCheck size={13}/> Built for safer digital decisions</span><a href="https://developers.facebook.com/docs/graph-api/webhooks/getting-started/" target="_blank" rel="noreferrer">Integration documentation <ExternalLink size={12}/></a></footer>
+          <footer className="footer"><span>© 2026 ScamShield Security</span><span><ShieldCheck size={13}/> Built for safer digital decisions</span><a href="https://developers.facebook.com/docs/graph-api/webhooks/getting-started/" target="_blank" rel="noreferrer">Integration documentation <ExternalLink size={12}/></a></footer>
         </div>
       </section>
     </main>
