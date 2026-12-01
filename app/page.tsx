@@ -1,412 +1,132 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { useMemo, useState } from "react";
 import {
-  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BadgeCheck, Bell, PlayCircle,
-  Building2, Check, ChevronDown, ChevronRight, CircleHelp, Clock3, Copy,
-  ExternalLink, Eye, FileSearch, Fingerprint, Globe2, LayoutDashboard, Link2,
-  LockKeyhole, Menu, MessageCircle, Plus, Search, Send, Settings, Shield,
-  ShieldAlert, ShieldCheck, Smartphone, Sparkles, Target, Users, WalletCards,
-  X, Zap
+  Activity, ArrowRight, BadgeCheck, Bell, BookOpen, Check, ChevronRight,
+  CircleHelp, Clock3, ExternalLink, FileSearch, Globe2, History, Home,
+  Link2, LockKeyhole, Menu, MessageSquareText, Phone, ScanLine, Search,
+  Shield, ShieldAlert, ShieldCheck, Sparkles, Upload, Users, X, Zap
 } from "lucide-react";
 
-const fraudGuardAuth = process.env.NEXT_PUBLIC_SUPABASE_URL && (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) ? createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!) : null;
-
+type ScanType = "message" | "link" | "investment";
+type Signal = { title: string; detail: string; severity: "high" | "medium" | "low" };
 type ScanResult = {
   score: number;
   level: "low" | "medium" | "high";
   verdict: string;
   summary: string;
-  signals: { title: string; detail: string; severity: "high" | "medium" | "low" }[];
+  signals: Signal[];
   recommendations: string[];
   checkedAt: string;
 };
 
-const navGroups = [
-  { label: "ACCOUNT SETUP", items: [
-    { id: "connections", label: "Connect your accounts", icon: Link2, tag: "START" },
-  ]},
+const nav = [
+  { id: "overview", label: "Overview", icon: Home },
+  { id: "checker", label: "Scam checker", icon: ScanLine },
+  { id: "library", label: "Scam library", icon: BookOpen },
+  { id: "reports", label: "Community reports", icon: Users },
 ];
 
-const demoThreats = [
-  { title: "Guaranteed 40% weekly returns", channel: "Investment message", level: "High risk", time: "12 min ago", color: "red" },
-  { title: "Look-alike delivery payment page", channel: "Suspicious URL", level: "Review", time: "1 hr ago", color: "amber" },
-  { title: "Urgent account verification request", channel: "Message analysis", level: "Caution", time: "Yesterday", color: "amber" },
+const guides = [
+  { tag: "BANKING", title: "Fake bank alerts & payment screenshots", body: "Confirm every credit inside your bank app. SMS alerts and edited transfer receipts are not proof of payment.", color: "cyan" },
+  { tag: "ACCOUNT SAFETY", title: "OTP, PIN and account takeover tricks", body: "Never share a one-time code, PIN or password—even with someone claiming to be bank support.", color: "violet" },
+  { tag: "JOBS", title: "Job offers that ask you to pay first", body: "Be careful with registration, training, interview or activation fees. Verify employers through independently found channels.", color: "amber" },
+  { tag: "INVESTMENT", title: "Guaranteed returns and Ponzi schemes", body: "Promises of fixed, unusually high returns and rewards for recruiting friends deserve serious scrutiny.", color: "red" },
 ];
 
-
-function BrandMark({ brand }: { brand: string }) {
-  const common = { width: 28, height: 28, viewBox: "0 0 32 32", fill: "none", "aria-hidden": true as const };
-  if (brand === "facebook") return <svg {...common}><path d="M19.2 28V17.4h3.6l.55-4.15H19.2v-2.65c0-1.2.34-2.02 2.08-2.02h2.22V4.86c-.39-.05-1.73-.16-3.29-.16-3.25 0-5.47 1.98-5.47 5.62v2.93h-3.67v4.15h3.67V28h4.46Z" fill="currentColor"/></svg>;
-  if (brand === "instagram") return <svg {...common}><rect x="5" y="5" width="22" height="22" rx="7" stroke="currentColor" strokeWidth="2.5"/><circle cx="16" cy="16" r="5" stroke="currentColor" strokeWidth="2.5"/><circle cx="23" cy="9.5" r="1.6" fill="currentColor"/></svg>;
-  if (brand === "youtube") return <svg {...common}><rect x="3.5" y="7" width="25" height="18" rx="6" fill="currentColor"/><path d="m13 11 8 5-8 5V11Z" fill="#111"/></svg>;
-  if (brand === "whatsapp") return <svg {...common}><path d="M16 3.5a12 12 0 0 0-10.3 18.2L4 28l6.5-1.7A12 12 0 1 0 16 3.5Z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"/><path d="M11 9.5c-.5 0-1 .4-1.2 1-.4 1.3.4 3.5 2.7 5.8 2.4 2.4 4.7 3.2 6 2.7.6-.2 1-.8 1-1.3 0-.3-2.2-1.5-2.6-1.5-.3 0-.8.9-1.1 1-.4.1-1.6-.7-2.3-1.4-.7-.7-1.5-1.9-1.4-2.3.1-.3 1-.8 1-1.1 0-.4-1.2-2.9-1.6-2.9H11Z" fill="currentColor"/></svg>;
-  if (brand === "telegram") return <svg {...common}><path d="m4 14 22-9-5 22-7-6-4 4-1-8 14-9-17 7-2-1Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round"/></svg>;
-  if (brand === "tiktok") return <svg {...common}><path d="M18 4v15.2a5.3 5.3 0 1 1-4.4-5.2v4a1.4 1.4 0 1 0 .4 1V4h4c.2 2.5 1.5 4 4 4.4v4c-1.6-.1-3-.7-4-1.5V4Z" fill="currentColor"/></svg>;
-  if (brand === "x") return <svg {...common}><path d="M6 5h5.2l5.1 6.8L22 5h3l-7.3 8.5L26 27h-5.2l-5.8-7.7L8.3 27h-3l7.9-9.3L6 5Zm4.5 2.5 11 17h1.2l-11-17h-1.2Z" fill="currentColor"/></svg>;
-  return <svg {...common}><path d="M16 3.5c-7 0-12.5 5.1-12.5 11.8 0 6.4 5.2 11.2 11.7 11.2 2.4 0 4.5-.6 6.3-1.8l-1.1-3.1c-1.5 1-3.1 1.5-5.1 1.5-4.7 0-8.2-3.2-8.2-7.8 0-4.7 3.7-8.2 8.7-8.2 4.7 0 7.8 3 7.8 7.2 0 2.1-.8 3.4-2.1 3.4-.8 0-1.1-.6-1-1.7l.5-5.7h-3.3l-.2 1.1c-.6-.9-1.5-1.4-2.7-1.4-2.7 0-4.8 2.4-4.8 5.6 0 2.9 1.7 4.8 4.1 4.8 1.4 0 2.6-.7 3.3-1.9.4 1.2 1.5 1.9 3 1.9 3.3 0 5.6-2.8 5.6-6.6 0-6-4.7-10.3-11-10.3Z" fill="currentColor"/></svg>;
+function Brand() {
+  return <div className="ss-brand"><span className="ss-brand-mark"><ShieldCheck size={22}/></span><span>scam<span className="ss-brand-accent">shield</span><small>AFRICA'S DIGITAL SAFETY LAYER</small></span></div>;
 }
 
-export default function Home() {
-  const [active, setActive] = useState("connections");
-  const [mobileNav, setMobileNav] = useState(false);
-  const [scanInput, setScanInput] = useState("");
-  const [scanType, setScanType] = useState<"message" | "link" | "investment">("message");
-  const [scanning, setScanning] = useState(false);
-  const [result, setResult] = useState<ScanResult | null>(null);
-  const [aiResult, setAiResult] = useState<any>(null);
-  const [aiBusy, setAiBusy] = useState(false);
+export default function HomePage() {
+  const [active, setActive] = useState("overview");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [scanType, setScanType] = useState<ScanType>("message");
+  const [content, setContent] = useState("");
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [reportText, setReportText] = useState("");
-  const [reportNotice, setReportNotice] = useState("");
-  const [businessMode, setBusinessMode] = useState(false);
-  const [socialConnections, setSocialConnections] = useState<any[]>([]);
-  const [socialNotice, setSocialNotice] = useState("");
-  const [connectingProvider, setConnectingProvider] = useState("");
-  const [platformFilter, setPlatformFilter] = useState("all");
-  const [chatMessages, setChatMessages] = useState<{role:"assistant"|"user";content:string;sources?:{title:string;uri:string}[]}[]>([{role:"assistant",content:"Hi! I’m your FraudSafe assistant. I can help assess suspicious messages and links, research public websites and portfolios, find publicly listed skills and projects, explain topics, and give practical next steps. I’ll include source links when I search the web."}]);
-  const [chatInput, setChatInput] = useState("");
-  const [chatBusy, setChatBusy] = useState(false);
+  const [result, setResult] = useState<ScanResult | null>(null);
+  const [history, setHistory] = useState<ScanResult[]>([]);
+  const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const connected = params.get("social_connected");
-    const error = params.get("social_error");
-    if (connected || error) {
-      setActive("connections");
-      setSocialNotice(error ? "Connection not completed: " + error : "Account authorization returned successfully. Refreshing your connected accounts.");
-      window.history.replaceState({}, "", window.location.pathname);
-    }
-  }, []);
+  const riskLabel = useMemo(() => result?.level === "high" ? "High risk" : result?.level === "medium" ? "Needs caution" : "Lower risk detected", [result]);
 
-  useEffect(() => {
-    if (active !== "connections" || !fraudGuardAuth) return;
-    let alive = true;
-    fraudGuardAuth.auth.getSession().then(async ({ data }) => {
-      if (!data.session?.access_token) return;
-      try {
-        const response = await fetch("/api/social/connections", { headers: { Authorization: "Bearer " + data.session.access_token } });
-        const payload = await response.json();
-        if (alive && response.ok) setSocialConnections(payload.connections || []);
-        else if (alive && !response.ok) setSocialNotice(payload.error || "Could not load connected accounts.");
-      } catch { if (alive) setSocialNotice("Could not load connected accounts."); }
-    });
-    return () => { alive = false; };
-  }, [active]);
-
-  async function disconnectSocialAccount(id: string) {
-    const session = fraudGuardAuth ? (await fraudGuardAuth.auth.getSession()).data.session : null;
-    if (!session?.access_token) { window.location.href = "/auth"; return; }
-    if (!window.confirm("Remove this connection and delete its stored authorization tokens from FraudGuard?")) return;
+  async function runScan() {
+    if (content.trim().length < 5) { setError("Add a message, link or phone number to check."); return; }
+    setLoading(true); setError(""); setNotice(""); setResult(null);
     try {
-      const response = await fetch("/api/social/connections", { method: "DELETE", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: JSON.stringify({ id }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not disconnect account.");
-      setSocialConnections((items) => items.filter((item) => item.id !== id));
-      setSocialNotice("Connection removed and stored tokens deleted. You can also revoke FraudGuard in the platform's connected-app settings.");
-    } catch (error) { setSocialNotice(error instanceof Error ? error.message : "Could not disconnect account."); }
-  }
-
-  async function startSocialConnect(provider: "meta" | "google") {
-    setConnectingProvider(provider);
-    setSocialNotice("");
-    try {
-      const session = fraudGuardAuth ? (await fraudGuardAuth.auth.getSession()).data.session : null;
-      if (!session?.access_token) { window.location.href = "/auth"; return; }
-      const response = await fetch("/api/social/connect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ provider })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Connection could not start.");
-      window.location.href = data.authorization_url;
-    } catch (error) {
-      setSocialNotice(error instanceof Error ? error.message : "Connection could not start.");
-    } finally {
-      setConnectingProvider("");
-    }
-  }
-
-  async function sendPrivateChat(event: React.FormEvent) {
-    event.preventDefault();
-    const message = chatInput.trim();
-    if (!message || chatBusy) return;
-    const next = [...chatMessages, { role: "user" as const, content: message }];
-    setChatMessages(next);
-    setChatInput("");
-    setChatBusy(true);
-    setError("");
-    try {
-      const session = fraudGuardAuth ? (await fraudGuardAuth.auth.getSession()).data.session : null;
-      if (!session?.access_token) { window.location.href = "/auth"; return; }
-      const response = await fetch("/api/chat", { method:"POST", headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token}, body:JSON.stringify({messages:next.slice(-12)}) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Chat is temporarily unavailable.");
-      setChatMessages((items)=>[...items,{role:"assistant",content:data.reply,sources:Array.isArray(data.sources)?data.sources:[]}]);
-    } catch (err) {
-      setChatMessages((items)=>[...items,{role:"assistant",content:err instanceof Error ? err.message : "I couldn't respond just now. Please try again."}]);
-    } finally { setChatBusy(false); }
-  }
-
-  const pageTitle = useMemo(() => {
-    const titles: Record<string, string> = {
-      overview: "Security overview", scanner: "FraudSafe chat assistant", reports: "Threat intelligence",
-      connections: "Connected accounts", business: "Business protection", activity: "Security activity"
-    };
-    return titles[active] || "Security overview";
-  }, [active]);
-
-  async function runScan(event: React.FormEvent) {
-    event.preventDefault();
-    setError("");
-    setResult(null);
-    if (scanInput.trim().length < 8) {
-      setError("Paste a longer message or a complete link so FraudGuard can inspect it.");
-      return;
-    }
-    setScanning(true);
-    try {
-      const session = fraudGuardAuth ? (await fraudGuardAuth.auth.getSession()).data.session : null;
       const response = await fetch("/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(session?.access_token ? { Authorization: "Bearer " + session.access_token } : {}) },
-        body: JSON.stringify({ content: scanInput.trim(), type: scanType }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: content.trim(), type: scanType })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "The scan could not be completed.");
+      if (!response.ok) throw new Error(data.error || "We couldn't complete this check.");
       setResult(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "The scan could not be completed.");
-    } finally {
-      setScanning(false);
-    }
+      setHistory(old => [data, ...old].slice(0, 8));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error. Please try again.");
+    } finally { setLoading(false); }
   }
 
-  async function copyResult() {
-    if (!result) return;
-    const text = [
-      "FraudGuard scan",
-      "Risk: " + result.level.toUpperCase() + " (" + result.score + "/100)",
-      result.verdict,
-      result.summary,
-      ...result.signals.map((signal) => "- " + signal.title + ": " + signal.detail),
-      "This is an automated assessment, not proof of fraud."
-    ].join("\n");
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
-  }
-
-  function submitReport(event: React.FormEvent) {
-    event.preventDefault();
-    if (reportText.trim().length < 12) {
-      setReportNotice("Please add a little more detail before submitting.");
-      return;
-    }
-    setReportNotice("Your report is ready. Sign-in and secure report storage will be enabled in the next integration stage. No report has been uploaded.");
-  }
-
-  async function runAiAnalysis() {
-    const session = fraudGuardAuth ? (await fraudGuardAuth.auth.getSession()).data.session : null;
-    if (!session?.access_token) { window.location.href = "/auth"; return; }
-    setAiBusy(true); setAiResult(null);
-    try {
-      const response = await fetch("/api/ai-analysis", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: JSON.stringify({ content: scanInput.trim(), type: scanType }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "AI analysis failed.");
-      setAiResult(data);
-    } catch (err) { setError(err instanceof Error ? err.message : "AI analysis failed."); }
-    finally { setAiBusy(false); }
-  }
-
-  function navigate(id: string) {
-    setActive(id);
-    setMobileNav(false);
+  function openChecker(type: ScanType = "message") {
+    setActive("checker"); setScanType(type); setMobileOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
-    <main className="app-shell">
-      {mobileNav && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileNav(false)} />}
-      <aside className={mobileNav ? "sidebar sidebar-open" : "sidebar"}>
-        <a className="brand" href="#" onClick={() => navigate("connections")}>
-          <span className="brand-mark"><ShieldCheck size={21} strokeWidth={2.4}/></span>
-          <span className="brand-name">Fraud<span>Guard</span><small>SECURITY INTELLIGENCE</small></span>
-        </a>
-        <div className="workspace-switch">
-          <span className="workspace-icon"><Fingerprint size={17}/></span>
-          <span><b>Personal workspace</b><small>Free protection plan</small></span>
-          <ChevronDown size={15}/>
-        </div>
-        <nav className="side-nav">
-          {navGroups.map((group) => <div className="nav-group" key={group.label}>
-            <p className="nav-caption">{group.label}</p>
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              return <button key={item.id} className={active === item.id ? "nav-item active" : "nav-item"} onClick={() => navigate(item.id)}>
-                <Icon size={18}/><span>{item.label}</span>{item.tag && <em>{item.tag}</em>}
-              </button>;
-            })}
-          </div>)}
-        </nav>
-        <div className="sidebar-spacer"/>
-        <div className="help-card">
-          <div className="help-icon"><CircleHelp size={18}/></div>
-          <b>Need a hand?</b>
-          <p>Learn how to spot suspicious activity and protect your accounts.</p>
-          <a href="#safety-guide">Explore safety guide <ArrowUpRight size={14}/></a>
-        </div>
-        <div className="profile-row">
-          <div className="avatar">FG</div>
-          <div><b>FraudGuard guest</b><small><a href="/auth">Sign in or create account</a></small></div>
-          <Settings size={17}/>
-        </div>
+    <div className="ss-app">
+      <aside className={`ss-sidebar ${mobileOpen ? "is-open" : ""}`}>
+        <div className="ss-sidebar-top"><Brand/><button className="ss-close-nav" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X size={19}/></button></div>
+        <div className="ss-workspace"><span className="ss-workspace-icon"><Shield size={17}/></span><span><b>Personal protection</b><small>Free workspace</small></span><span className="ss-live-dot"/></div>
+        <p className="ss-nav-caption">WORKSPACE</p>
+        <nav className="ss-nav">{nav.map(item => { const Icon = item.icon; return <button key={item.id} className={active === item.id ? "active" : ""} onClick={() => {setActive(item.id);setMobileOpen(false);}}><Icon size={18}/>{item.label}{item.id === "checker" && <span className="ss-nav-new">TOOLS</span>}</button>; })}</nav>
+        <p className="ss-nav-caption ss-nav-caption-bottom">YOUR SECURITY</p>
+        <button className="ss-nav-link" onClick={() => setActive("history")}><History size={18}/> Scan history</button>
+        <button className="ss-nav-link" onClick={() => setActive("settings")}><LockKeyhole size={18}/> Privacy & settings</button>
+        <div className="ss-sidebar-spacer"/>
+        <div className="ss-side-help"><span className="ss-help-icon"><CircleHelp size={18}/></span><b>Not sure what to do?</b><p>Learn how to spot common scams before they reach you.</p><button onClick={() => setActive("library")}>Explore safety guides <ArrowRight size={14}/></button></div>
+        <div className="ss-sidebar-foot"><span className="ss-avatar">G</span><span><b>Guest session</b><small>Your checks stay in this session</small></span><span className="ss-online-dot"/></div>
       </aside>
 
-      <section className="main-area">
-        <header className="topbar">
-          <button className="mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu/></button>
-          <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14}/><b>{pageTitle}</b></div>
-          <div className="top-actions">
-            <span className="system-status"><i/> Secure connection portal</span>
-            <button className="icon-button" aria-label="Notifications"><Bell size={18}/><i/></button>
-            <a className="auth-nav-link auth-signin" href="/auth">Sign in</a><a className="auth-nav-link auth-create" href="/auth?mode=signup">Create account <ArrowUpRight size={13}/></a><div className="top-avatar">FG</div>
-          </div>
+      <main className="ss-main">
+        <header className="ss-topbar">
+          <button className="ss-mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu/></button>
+          <div className="ss-breadcrumb"><span>ScamShield</span><ChevronRight size={14}/><b>{nav.find(n => n.id === active)?.label || (active === "history" ? "Scan history" : "Privacy & settings")}</b></div>
+          <div className="ss-top-actions"><span className="ss-protected"><i/> Protection active</span><button className="ss-top-icon" aria-label="Notifications" onClick={() => setNotice("You’re all caught up. Alerts will appear here when you enable them.")}><Bell size={17}/></button><span className="ss-top-avatar">G</span></div>
         </header>
 
-        <div className="page-content">
+        <div className="ss-content">
           {active === "overview" && <>
-            <div className="welcome-row">
-              <div><div className="eyebrow"><span/> YOUR DIGITAL SAFETY, IN ONE PLACE</div><h1>Stay one step ahead.</h1><p>Spot suspicious messages, links and money-making schemes before they cost you.</p></div>
-              <button className="primary-button" onClick={() => navigate("scanner")}><Sparkles size={17}/> Scan something <ArrowUpRight size={16}/></button>
-            </div>
-            <section className="hero-panel">
-              <div className="hero-copy">
-                <div className="hero-kicker"><Shield size={14}/> FRAUDGUARD PROTECTION</div>
-                <h2>Think before you<br/><span>click, pay or share.</span></h2>
-                <p>Check a message, website or investment pitch with a guided risk assessment. Get clear warning signs and practical next steps.</p>
-                <button className="hero-button" onClick={() => navigate("scanner")}>Open scam scanner <ArrowUpRight size={16}/></button>
-                <div className="hero-footnote"><LockKeyhole size={13}/> Raw scan text is not saved. Optional AI and URL reputation providers receive submitted content for analysis.</div>
-              </div>
-              <div className="shield-art" aria-hidden="true">
-                <div className="shield-orbit orbit-a"/><div className="shield-orbit orbit-b"/>
-                <div className="shield-glow"><ShieldCheck size={82} strokeWidth={1.2}/></div>
-                <span className="orbit-dot dot-a"/><span className="orbit-dot dot-b"/><span className="orbit-dot dot-c"/>
-                <div className="floating-signal signal-one"><span><Check size={13}/></span> Link inspection</div>
-                <div className="floating-signal signal-two"><span><Activity size={13}/></span> Threat analysis</div>
-              </div>
+            <div className="ss-welcome"><div><div className="ss-eyebrow"><span/> YOUR DIGITAL SAFETY, IN ONE PLACE</div><h1>Stay one step ahead<br className="ss-desktop-break"/> of <em>the scam.</em></h1><p>Check suspicious messages, links and offers before you click, pay or share.</p></div><div className="ss-welcome-chip"><ShieldCheck size={17}/><span><b>ScamShield</b><small>Built for everyday Africa</small></span></div></div>
+            <section className="ss-hero">
+              <div className="ss-hero-copy"><div className="ss-hero-kicker"><Sparkles size={14}/> YOUR FIRST LINE OF DEFENCE</div><h2>Something feels off?<br/><span>Check it before you trust it.</span></h2><p>Paste a suspicious WhatsApp message, website link, phone number or investment offer. Get a clear risk assessment and practical next steps.</p><button className="ss-primary" onClick={() => openChecker()}><ScanLine size={17}/> Check something suspicious <ArrowRight size={16}/></button><div className="ss-hero-note"><LockKeyhole size={13}/> Your pasted content is not saved in your account history by default.</div></div>
+              <div className="ss-hero-visual" aria-hidden="true"><div className="ss-orbit ss-orbit-one"/><div className="ss-orbit ss-orbit-two"/><div className="ss-shield-core"><ShieldCheck size={76} strokeWidth={1.25}/><span className="ss-core-pulse"/></div><div className="ss-float-card ss-float-a"><span className="ss-float-icon"><Link2 size={15}/></span><span><b>Link inspection</b><small>Look-alike domains</small></span><Check size={15}/></div><div className="ss-float-card ss-float-b"><span className="ss-float-icon violet"><Activity size={15}/></span><span><b>Risk signals</b><small>Pattern detection</small></span><span className="ss-mini-bars"><i/><i/><i/><i/></span></div><i className="ss-spark ss-spark-a"/><i className="ss-spark ss-spark-b"/></div>
             </section>
-            <section className="safety-studio">
-              <div className="studio-heading">
-                <div><span className="studio-kicker"><Sparkles size={14}/> YOUR PERSONAL FRAUD RADAR</span><h2>Make your next move a <em>safe one.</em></h2><p>Choose a situation. FraudSafe will guide you to the right check and show you what to do next.</p></div>
-                <div className="radar-visual" aria-label="Animated security radar"><span className="radar-ring ring-one"/><span className="radar-ring ring-two"/><span className="radar-sweep"/><span className="radar-core"><ShieldCheck size={27}/></span><i className="radar-blip blip-one"/><i className="radar-blip blip-two"/></div>
-              </div>
-              <div className="scenario-grid">
-                <button className="scenario-card" onClick={() => {setScanType("message");navigate("scanner");}}><span className="scenario-icon"><MessageCircle size={19}/></span><span className="scenario-tag">01 / MESSAGE</span><b>Someone is pressuring me</b><small>Check urgent WhatsApp, SMS and social DMs before you reply.</small><span className="scenario-action">Check a message <ArrowUpRight size={14}/></span></button>
-                <button className="scenario-card" onClick={() => {setScanType("link");navigate("scanner");}}><span className="scenario-icon"><Globe2 size={19}/></span><span className="scenario-tag">02 / WEBSITE</span><b>A link wants my details</b><small>Look for phishing clues before signing in or entering card details.</small><span className="scenario-action">Inspect a link <ArrowUpRight size={14}/></span></button>
-                <button className="scenario-card" onClick={() => {setScanType("investment");navigate("scanner");}}><span className="scenario-icon"><WalletCards size={19}/></span><span className="scenario-tag">03 / PAYMENT</span><b>An offer sounds too good</b><small>Review investment returns, giveaways and payment requests.</small><span className="scenario-action">Review an offer <ArrowUpRight size={14}/></span></button>
-              </div>
-              <div className="advice-strip"><span className="advice-mark"><Zap size={17}/></span><div><b>One rule that can save you money</b><p>Never pay a release fee or share an OTP to receive a prize, delivery, refund or account upgrade. Pause and verify through the company’s official app or website.</p></div><a href="/auth?mode=signup">Get protected <ArrowUpRight size={14}/></a></div>
-            </section>
-            <div className="section-heading"><div><h3>Protection at a glance</h3><p>Your workspace status and available tools</p></div><span className="demo-label">PREVIEW DATA</span></div>
-            <div className="stats-grid">
-              <article className="stat-card"><div className="stat-top"><span>SCANS RUN</span><span className="stat-icon violet"><FileSearch size={17}/></span></div><strong>—</strong><small>No scans recorded yet</small></article>
-              <article className="stat-card"><div className="stat-top"><span>THREATS FLAGGED</span><span className="stat-icon red"><ShieldAlert size={17}/></span></div><strong>—</strong><small>Run your first scan to begin</small></article>
-              <article className="stat-card"><div className="stat-top"><span>CONNECTED ACCOUNTS</span><span className="stat-icon blue"><Link2 size={17}/></span></div><strong>0</strong><small>Connect supported services</small></article>
-              <article className="stat-card"><div className="stat-top"><span>PROTECTION STATUS</span><span className="stat-icon green"><BadgeCheck size={17}/></span></div><strong className="status-word">Ready</strong><small>Manual scanning is available</small></article>
+            <div className="ss-section-head"><div><span className="ss-eyebrow">QUICK CHECKS</span><h2>What do you want to verify?</h2></div><span className="ss-section-muted">Choose a check to get started</span></div>
+            <div className="ss-quick-grid">
+              <button className="ss-quick-card" onClick={() => openChecker("message")}><span className="ss-quick-icon cyan"><MessageSquareText/></span><b>Message check</b><p>Suspicious SMS, WhatsApp chats and social messages.</p><span className="ss-quick-arrow"><ArrowRight size={16}/></span></button>
+              <button className="ss-quick-card" onClick={() => openChecker("link")}><span className="ss-quick-icon violet"><Globe2/></span><b>Website & link check</b><p>Spot suspicious URLs and phishing-style links.</p><span className="ss-quick-arrow"><ArrowRight size={16}/></span></button>
+              <button className="ss-quick-card" onClick={() => openChecker("investment")}><span className="ss-quick-icon amber"><Activity/></span><b>Offer & investment check</b><p>Review job offers, giveaways and money-making schemes.</p><span className="ss-quick-arrow"><ArrowRight size={16}/></span></button>
+              <button className="ss-quick-card" onClick={() => openChecker("message")}><span className="ss-quick-icon green"><Phone/></span><b>Phone number check</b><p>Review a number and the message or call context around it.</p><span className="ss-quick-arrow"><ArrowRight size={16}/></span></button>
             </div>
-            <div className="content-grid">
-              <section className="surface-card">
-                <div className="card-heading"><div><h3>Recent threat patterns</h3><p>Examples of common scam tactics</p></div><button className="text-button" onClick={() => navigate("reports")}>View intelligence <ArrowUpRight size={14}/></button></div>
-                <div className="threat-list">{demoThreats.map((threat) => <div className="threat-row" key={threat.title}><span className={"threat-symbol " + threat.color}><AlertTriangle size={16}/></span><div className="threat-info"><b>{threat.title}</b><small>{threat.channel}</small></div><span className={"risk-pill " + threat.color}>{threat.level}</span><time>{threat.time}</time></div>)}</div>
-                <p className="sample-note">Illustrative examples only — not live reports or verified incidents.</p>
-              </section>
-              <section className="surface-card quick-card">
-                <div className="card-heading"><div><h3>Quick safety check</h3><p>Choose what you want to inspect</p></div></div>
-                <button className="quick-action" onClick={() => { setScanType("message"); navigate("scanner"); }}><span className="quick-icon purple"><MessageCircle size={18}/></span><span><b>Suspicious message</b><small>WhatsApp, SMS or DM</small></span><ChevronRight size={17}/></button>
-                <button className="quick-action" onClick={() => { setScanType("link"); navigate("scanner"); }}><span className="quick-icon blue"><Globe2 size={18}/></span><span><b>Website or link</b><small>Check for phishing signals</small></span><ChevronRight size={17}/></button>
-                <button className="quick-action" onClick={() => { setScanType("investment"); navigate("scanner"); }}><span className="quick-icon orange"><WalletCards size={18}/></span><span><b>Investment offer</b><small>Review return promises</small></span><ChevronRight size={17}/></button>
-              </section>
-            </div>
-            <section className="bottom-banner" id="safety-guide"><div className="banner-icon"><Users size={20}/></div><div><b>Protection works better when everyone stays alert.</b><p>Never share your OTP, PIN, password or recovery code — even with someone claiming to be support.</p></div><a href="https://www.cbn.gov.ng/" target="_blank" rel="noreferrer">Security resources <ExternalLink size={14}/></a></section>
+            <div className="ss-lower-grid"><section className="ss-panel"><div className="ss-panel-head"><div><span className="ss-eyebrow">LEARN TO SPOT IT</span><h3>Scams to watch out for</h3></div><button onClick={() => setActive("library")}>View all <ArrowRight size={14}/></button></div><div className="ss-guide-list">{guides.slice(0,3).map((g,i)=><button key={g.title} className="ss-guide-row" onClick={() => setActive("library")}><span className={`ss-guide-index ${g.color}`}>0{i+1}</span><span><b>{g.title}</b><small>{g.body}</small></span><ChevronRight size={17}/></button>)}</div></section><section className="ss-panel ss-safety-panel"><span className="ss-safety-icon"><ShieldAlert size={22}/></span><span className="ss-eyebrow">A QUICK REMINDER</span><h3>Pause. Verify. Then act.</h3><p>Never share your OTP, PIN or password. Your bank will never need you to reveal these secrets in a chat or phone call.</p><div className="ss-safety-foot"><LockKeyhole size={14}/> Keep your codes private. Always.</div></section></div>
           </>}
 
-          {active === "scanner" && <>
-            <div className="page-intro"><div className="eyebrow"><span/> YOUR PRIVATE SECURITY COMPANION</div><h1>Chat with FraudSafe.</h1><p>Your personal AI security chat. Ask questions naturally, paste suspicious messages or links, and get practical safety guidance.</p></div>
-            <section className="private-chat-shell surface-card">
-              <div className="private-chat-head"><div className="chat-avatar"><ShieldCheck size={22}/></div><div><b>FraudSafe AI</b><small><i/> Private conversation · only content you send is analysed</small></div><span className="private-lock"><LockKeyhole size={14}/> PRIVATE</span></div>
-              <div className="private-chat-messages" aria-live="polite">
-                {chatMessages.map((message,index)=><div key={index} className={message.role==="user"?"chat-bubble-row user-row":"chat-bubble-row"}><span className="chat-bubble-avatar">{message.role==="user"?"YOU":<ShieldCheck size={15}/>}</span><div className={message.role==="user"?"chat-bubble user-bubble":"chat-bubble assistant-bubble"}><div className="chat-message-text">{message.content}</div>{message.sources?.length ? <div className="chat-source-list"><b>Sources</b>{message.sources.map((source,sourceIndex)=><a key={source.uri+sourceIndex} href={source.uri} target="_blank" rel="noreferrer"><ExternalLink size={12}/>{source.title}</a>)}</div> : null}</div></div>)}
-                {chatBusy && <div className="chat-typing"><span/><span/><span/> FraudSafe is reviewing your message…</div>}
-              </div>
-              <form className="private-chat-composer" onSubmit={sendPrivateChat}><textarea aria-label="Message FraudSafe" rows={2} value={chatInput} onChange={(e)=>setChatInput(e.target.value)} placeholder="Ask about a suspicious message, link, payment request or account alert…" maxLength={5000}/><button className="primary-button" type="submit" disabled={chatBusy||!chatInput.trim()}><Send size={16}/> {chatBusy?"Thinking…":"Send message"}</button></form>
-              <p className="chat-safety-footnote"><LockKeyhole size={13}/> Don't send passwords, OTPs, PINs, recovery codes or full payment details. AI checks can be wrong; verify important claims independently.</p>
-            </section>
-            <div className="chat-suggestion-grid">
-              {["Find a public portfolio and list this person’s skills and projects.","Research a company and summarize what it does with sources.","Someone says my account will be blocked unless I pay. Is this a scam?","Can you check this suspicious link?","What should I do if I shared an OTP?"].map((prompt)=><button key={prompt} className="chat-suggestion" onClick={()=>setChatInput(prompt)}><Sparkles size={14}/>{prompt}</button>)}
-            </div>
-            <div className="chat-privacy-panel"><ShieldCheck size={19}/><div><b>Your connected accounts stay under your control</b><p>Connecting an account does not give FraudSafe unrestricted access to private DMs. This chat only analyses what you deliberately send here and data available through approved platform permissions.</p></div></div>
-          </>}
- 
-          {active === "reports" && <>
-            <div className="page-intro"><div className="eyebrow"><span/> COMMUNITY DEFENCE</div><h1>Threat intelligence.</h1><p>Document suspicious activity and learn the patterns criminals use. Reports shown here are sample content until secure submissions are connected.</p></div>
-            <div className="content-grid reports-grid">
-              <section className="surface-card"><div className="card-heading"><div><h3>Common fraud patterns</h3><p>Examples to help you recognise red flags</p></div><span className="demo-label">SAMPLE LIBRARY</span></div>
-                {demoThreats.map((t, i) => <div className="intel-card" key={t.title}><div className="intel-top"><span className={"risk-pill " + t.color}>{t.level}</span><small>Pattern 0{i+1}</small></div><h4>{t.title}</h4><p>{["Promises of fixed, unusually high returns with pressure to recruit others.","Look-alike websites that imitate delivery firms and demand small release fees.","Messages claiming an account will be blocked unless a code is shared immediately."][i]}</p></div>)}
-              </section>
-              <section className="surface-card report-form-card"><div className="card-heading"><div><h3>Prepare a report</h3><p>Do not include passwords, PINs or OTPs</p></div></div><form onSubmit={submitReport}><label className="field-label" htmlFor="report-detail">WHAT HAPPENED?</label><textarea id="report-detail" rows={6} value={reportText} onChange={(e) => setReportText(e.target.value)} placeholder="Describe the suspicious message, account, website or offer..."/><button className="primary-button" type="submit"><Send size={16}/> Prepare report</button>{reportNotice && <p className="form-hint">{reportNotice}</p>}</form><div className="disclaimer-box"><Shield size={16}/><p>Reports will need moderation and evidence checks before they can appear publicly. Never publish private personal information.</p></div></section>
-            </div>
-          </>}
+          {active === "checker" && <section className="ss-checker-page"><div className="ss-page-heading"><div><span className="ss-eyebrow">SCAM INTELLIGENCE / CHECKER</span><h1>Let's check that <em>for you.</em></h1><p>Paste the suspicious content below. We’ll look for common scam patterns and explain what we find.</p></div><span className="ss-checker-badge"><Zap size={15}/> Instant pattern scan</span></div>
+            <div className="ss-checker-layout"><div className="ss-panel ss-input-panel"><div className="ss-panel-head"><div><h3>What would you like to check?</h3><p>Choose the closest match to the content you received.</p></div><span className="ss-step">01 / 02</span></div><div className="ss-type-tabs"><button className={scanType === "message" ? "selected" : ""} onClick={() => setScanType("message")}><MessageSquareText size={16}/> Message</button><button className={scanType === "link" ? "selected" : ""} onClick={() => setScanType("link")}><Link2 size={16}/> Link / website</button><button className={scanType === "investment" ? "selected" : ""} onClick={() => setScanType("investment")}><Activity size={16}/> Offer</button></div><label className="ss-input-label" htmlFor="ss-content">{scanType === "link" ? "Paste the full website address" : scanType === "investment" ? "Paste the offer or investment details" : "Paste the message, phone number or conversation"}</label><textarea id="ss-content" value={content} onChange={e=>setContent(e.target.value)} placeholder={scanType === "link" ? "https://example.com/verify-account" : scanType === "investment" ? "Paste the job, investment, giveaway or money-making offer here…" : "Paste the SMS, WhatsApp message, phone number or suspicious request here…"} maxLength={12000}/><div className="ss-input-meta"><span>{content.length.toLocaleString()} / 12,000 characters</span><button onClick={()=>{setContent("");setResult(null);setError("");}}>Clear input</button></div><div className="ss-consent-note"><LockKeyhole size={15}/><span><b>Privacy first.</b> Your submitted text is analysed to produce this result. Raw content is not stored in your account history by this scanner. Avoid pasting passwords, OTPs or payment credentials.</span></div>{error && <div className="ss-error"><ShieldAlert size={16}/>{error}</div>}<button className="ss-primary ss-scan-button" disabled={loading || content.trim().length < 5} onClick={runScan}>{loading ? <><span className="ss-spinner"/> Checking patterns…</> : <><ScanLine size={17}/> Analyse for scam signals <ArrowRight size={16}/></>}</button><p className="ss-disclaimer">Automated checks are guidance, not a guarantee. A low score does not prove that something is safe.</p></div>
+              <div className="ss-panel ss-result-panel">{result ? <><div className="ss-panel-head"><div><span className="ss-eyebrow">YOUR SCAN RESULT</span><h3>Risk assessment</h3></div><span className="ss-result-time"><Clock3 size={13}/> Just now</span></div><div className={`ss-risk-meter ${result.level}`}><div className="ss-risk-ring" style={{"--score": result.score} as React.CSSProperties}><div><b>{result.score}</b><small>/ 100</small></div></div><div><span className="ss-risk-label">{riskLabel}</span><h2>{result.level === "high" ? "Be very careful." : result.level === "medium" ? "Pause and verify." : "No major signals found."}</h2><p>{result.summary}</p></div></div><div className="ss-verdict-row"><span>SCAMSHIELD VERDICT</span><b>{result.level === "high" ? "Potential scam" : result.level === "medium" ? "Suspicious" : "Lower risk"}</b></div><div className="ss-signals"><h4>What we noticed ({result.signals.length})</h4>{result.signals.length ? result.signals.map((s,i)=><div className="ss-signal" key={s.title+i}><span className={`ss-signal-dot ${s.severity}`}/><span><b>{s.title}</b><small>{s.detail}</small></span></div>) : <p className="ss-no-signals">No common warning patterns were detected in this content. That is not proof of legitimacy.</p>}</div><div className="ss-next-steps"><h4>What you should do next</h4>{result.recommendations.map((r,i)=><div key={i}><Check size={15}/>{r}</div>)}</div><p className="ss-result-disclaimer">This is an automated screening result, not a definitive finding about a person or organisation.</p></> : <div className="ss-empty-result"><div className="ss-empty-art"><div className="ss-empty-orbit"/><ShieldCheck size={54}/></div><span className="ss-eyebrow">YOUR RESULTS WILL APPEAR HERE</span><h3>Clarity before you click.</h3><p>Run a scan to see a risk score, clear warning signs and practical next steps.</p><div className="ss-empty-checks"><span><Check size={14}/> Message patterns</span><span><Check size={14}/> Suspicious links</span><span><Check size={14}/> Payment pressure</span></div></div>}</div></div>
+          </section>}
 
-          {active === "connections" && <>
-            <div className="page-intro"><div className="eyebrow"><span/> START HERE · CONNECT YOUR SOCIALS</div><h1>Protect every social account.</h1><p>Connect your eligible social accounts here. FraudGuard is designed to deliver its assistant inside supported inboxes and DMs; channel access activates only after the platform integration and permissions are configured.</p></div>
-            <div className="social-connect-hero surface-card">
-              <div className="social-connect-copy"><span className="secure-tag"><ShieldCheck size={14}/> PRIVATE BY DESIGN</span><h2>One place to manage<br/><span>your digital identity.</span></h2><p>Authorize each platform through its official sign-in. FraudGuard never asks for your social-media password. Inbox assistance is limited to channels and message permissions the platform explicitly approves.</p><div className="social-benefits"><span><Check size={14}/> Official sign-in only</span><span><Check size={14}/> Read-only where available</span><span><Check size={14}/> Revoke access anytime</span></div></div>
-              <div className="social-connect-art"><div className="social-orbit"><ShieldCheck size={58}/></div><span className="social-chip chip-a"><Activity size={14}/> Account signals</span><span className="social-chip chip-b"><Bell size={14}/> Private alerts</span></div>
-            </div>
-            <div className="social-metrics-grid">
-              <article className="social-metric"><span className="metric-icon"><Link2 size={17}/></span><div><small>CONNECTED ACCOUNTS</small><b>{socialConnections.length}</b><em>Authorized by you</em></div></article>
-              <article className="social-metric"><span className="metric-icon"><ShieldCheck size={17}/></span><div><small>PROTECTION MODE</small><b>Read-only</b><em>No actions on your behalf</em></div></article>
-              <article className="social-metric"><span className="metric-icon"><LockKeyhole size={17}/></span><div><small>ACCESS CONTROL</small><b>Revocable</b><em>Disconnect whenever you choose</em></div></article>
-              <article className="social-metric"><span className="metric-icon"><Zap size={17}/></span><div><small>INBOX ASSISTANT</small><b>Channel setup</b><em>Requires approved DM integration</em></div></article>
-            </div>
-            <div className="section-heading"><div><h3>Connected identities</h3><p>Accounts currently authorized for this FraudSafe profile</p></div><span className="demo-label">{socialConnections.length} CONNECTED</span></div>
-            {socialNotice && <p className="social-status-message" role="status"><Shield size={15}/>{socialNotice}</p>}
-            <div className="connected-social-list">{socialConnections.length ? socialConnections.map((connection) => <div className="connected-social-row" key={connection.id}><span className="integration-icon"><ShieldCheck size={19}/></span><div><b>{connection.account_name}</b><small>{String(connection.provider).toUpperCase()} · Connected {new Date(connection.connected_at).toLocaleDateString()} · {connection.scopes?.length || 0} permissions</small></div><span className="connected-state"><i/> Authorized</span><button onClick={() => disconnectSocialAccount(connection.id)}>Disconnect</button></div>) : <div className="connection-empty"><Link2 size={20}/><b>No accounts connected yet</b><span>Connect your first eligible account below. You will be redirected to the platform to approve access.</span></div>}</div>
-            <div className="section-heading platform-heading"><div><h3>Platform integrations</h3><p>Choose a network and review its connection requirements</p></div><span className="demo-label">8 PLATFORMS</span></div>
-            <div className="platform-toolbar"><div className="platform-filter-label"><Search size={15}/> Filter platforms</div><div className="platform-filter">{[{id:"all",label:"All platforms"},{id:"available",label:"Connect now"},{id:"setup",label:"Setup required"}].map(f=><button key={f.id} className={platformFilter===f.id?"selected":""} onClick={()=>setPlatformFilter(f.id)}>{f.label}</button>)}</div></div>
-            <div className="integration-grid social-grid">
-              {[
-                {name:"Facebook Pages",brand:"facebook",desc:"Authorize Pages you manage. Available signals depend on approved Page permissions and the assets you select.",icon:Users,provider:"meta",mode:"available",label:"Meta authorization",capability:"Page identity · Page insights",tone:"blue"},
-                {name:"Instagram Professional",brand:"instagram",desc:"For eligible Creator and Business profiles. Personal Instagram accounts are not supported by this API flow.",icon:Smartphone,provider:"meta",mode:"available",label:"Meta authorization",capability:"Professional profile · Supported media",tone:"pink"},
-                {name:"YouTube",brand:"youtube",desc:"Connect your Google account to identify your channel and access supported channel data with read-only scope.",icon:PlayCircle,provider:"google",mode:"available",label:"Google authorization",capability:"Channel identity · Channel data",tone:"red"},
-                {name:"WhatsApp Business",brand:"whatsapp",desc:"Requires a WhatsApp Business Platform number, Meta business setup, webhook subscription and messaging permissions.",icon:MessageCircle,provider:"none",mode:"setup",label:"Business onboarding",capability:"Dedicated FraudSafe chat · Webhook alerts",tone:"green"},
-                {name:"Telegram",brand:"telegram",desc:"FraudSafe works as a dedicated bot chat. Users message the bot directly to scan content and receive private advice.",icon:Send,provider:"none",mode:"setup",label:"Bot setup",capability:"Private AI assistant chat",tone:"cyan"},
-                {name:"TikTok",brand:"tiktok",desc:"Requires a TikTok developer app, approved Login Kit and authorized scopes before account connection can be enabled.",icon:PlayCircle,provider:"none",mode:"setup",label:"Developer approval",capability:"Approved profile signals only",tone:"pink"},
-                {name:"X",brand:"x",desc:"Requires an X developer project, OAuth configuration and access to the relevant API tier and scopes.",icon:MessageCircle,provider:"none",mode:"setup",label:"Developer approval",capability:"Approved account signals only",tone:"light"},
-                {name:"Threads",brand:"threads",desc:"Requires a Meta developer app configured for Threads API and the specific account permissions it supports.",icon:Globe2,provider:"none",mode:"setup",label:"Threads API setup",capability:"Supported profile and content signals",tone:"light"}
-              ].filter(item=>platformFilter==="all"||(platformFilter==="available"?item.mode==="available":item.mode==="setup")).map((item) => {const Icon=item.icon;return <article className="surface-card integration-card social-card platform-card" key={item.name}><div className="integration-top"><span className={"platform-logo "+item.tone}><BrandMark brand={item.brand}/></span><span className={item.mode==="available"?"platform-ready":"platform-pending"}>{item.mode==="available"?"OAuth available":"Setup required"}</span></div><h3>{item.name}</h3><p>{item.desc}</p><div className="platform-capability"><ShieldCheck size={13}/><span>{item.capability}</span></div>{item.mode==="available"?<button className="secondary-button" disabled={!!connectingProvider} onClick={()=>startSocialConnect(item.provider as "meta"|"google")}>{connectingProvider===item.provider?"Opening secure sign-in…":"Connect "+item.name}<ArrowUpRight size={14}/></button>:<button className="secondary-button setup-button" disabled><LockKeyhole size={13}/> {item.label}</button>}</article>})}
-            </div>
-            <div className="coverage-panel surface-card"><div className="coverage-heading"><div><h3>What FraudSafe can actually protect</h3><p>Coverage depends on each platform's official API and permissions.</p></div><span className="demo-label">TRANSPARENT ACCESS</span></div><div className="coverage-grid"><div><span className="coverage-icon"><MessageCircle size={17}/></span><b>Assistant in supported inboxes</b><p>Private advice can be delivered through a configured WhatsApp Business or Telegram bot channel.</p><em className="coverage-limited">Channel setup required</em></div><div><span className="coverage-icon"><Globe2 size={17}/></span><b>Connected account data</b><p>Only the profile, content or business signals the platform approves.</p><em className="coverage-limited">Permission dependent</em></div><div><span className="coverage-icon"><Fingerprint size={17}/></span><b>Private DMs in other chats</b><p>Not automatically readable through social OAuth. Android notification previews are a separate opt-in feature.</p><em className="coverage-off">Not available by default</em></div></div></div>
-            <div className="integration-note"><LockKeyhole size={18}/><div><b>Your account stays in control.</b><p>FraudSafe is designed to warn and advise, not impersonate you. It will not message your friends, reply to other conversations, change account settings or block people. You approve each connection and can revoke it at any time.</p></div></div>
-          </>}
- 
-          {active === "business" && <>
-            <div className="page-intro"><div className="eyebrow"><span/> ORGANISATION SECURITY</div><h1>Protect your business trust.</h1><p>Prepare a shared security workspace for staff, customer-facing channels and suspicious payment requests.</p></div>
-            <div className="business-hero surface-card"><div><span className="demo-label">BUSINESS WORKSPACE PREVIEW</span><h2>Reduce fraud exposure<br/>across your team.</h2><p>Business features will include team roles, approved reporting workflows, brand impersonation monitoring and incident records.</p><button className="primary-button" onClick={() => setBusinessMode(!businessMode)}>{businessMode ? "Hide setup checklist" : "View setup checklist"} <ArrowUpRight size={15}/></button></div><div className="business-graphic"><Building2 size={76}/><span><ShieldCheck size={22}/> TEAM PROTECTION</span></div></div>
-            {businessMode && <div className="surface-card checklist"><h3>Business launch checklist</h3>{["Create an organisation profile and verify its domain","Invite staff with role-based permissions","Configure approved Meta business integrations","Set up incident escalation contacts","Enable audit logs and retention policies"].map((item, i) => <div key={item} className="check-row"><span>{i+1}</span>{item}<small>Pending</small></div>)}</div>}
-            <div className="stats-grid business-stats"><article className="stat-card"><div className="stat-top"><span>TEAM MEMBERS</span><Users size={17}/></div><strong>—</strong><small>Organisation setup pending</small></article><article className="stat-card"><div className="stat-top"><span>PROTECTED CHANNELS</span><Link2 size={17}/></div><strong>0</strong><small>No channels connected</small></article><article className="stat-card"><div className="stat-top"><span>OPEN INCIDENTS</span><AlertTriangle size={17}/></div><strong>0</strong><small>No incident data yet</small></article></div>
-          </>}
+          {active === "library" && <><div className="ss-page-heading"><div><span className="ss-eyebrow">SCAM AWARENESS CENTRE</span><h1>Know the tricks.<br/><em>Protect your people.</em></h1><p>Short, practical guides to fraud patterns affecting people across Nigeria and Africa.</p></div></div><div className="ss-library-grid">{guides.map((g,i)=><article className="ss-panel ss-library-card" key={g.title}><span className={`ss-guide-index ${g.color}`}>0{i+1}</span><span className="ss-eyebrow">{g.tag}</span><h3>{g.title}</h3><p>{g.body}</p><button onClick={() => openChecker("message")}>Check a suspicious message <ArrowRight size={14}/></button></article>)}</div><div className="ss-info-banner"><ShieldCheck size={22}/><span><b>Remember: scammers create pressure.</b><small>Take a breath, verify through an official channel, and never share your secret codes.</small></span></div></>}
 
-          {active === "activity" && <>
-            <div className="page-intro"><div className="eyebrow"><span/> AUDIT & MONITORING</div><h1>Security activity.</h1><p>Review scans and account events as they become available.</p></div>
-            <section className="surface-card empty-state"><div className="empty-icon"><Clock3 size={28}/></div><h3>No activity recorded</h3><p>Your scan history will appear here after account sign-in and secure history storage are implemented. This preview does not retain scan content.</p><button className="primary-button" onClick={() => navigate("scanner")}><Search size={16}/> Run a scan</button></section>
-          </>}
-          <footer className="footer"><span>© 2026 FraudGuard Security</span><span><ShieldCheck size={13}/> Built for safer digital decisions</span><a href="https://developers.facebook.com/docs/graph-api/webhooks/getting-started/" target="_blank" rel="noreferrer">Integration documentation <ExternalLink size={12}/></a></footer>
+          {active === "reports" && <div className="ss-page-heading"><div><span className="ss-eyebrow">COMMUNITY INTELLIGENCE</span><h1>Scams are easier to stop <em>together.</em></h1><p>Community reports will show verified, moderated scam patterns—not unverified accusations about individuals.</p></div></div>}
+          {active === "history" && <><div className="ss-page-heading"><div><span className="ss-eyebrow">YOUR RECENT ACTIVITY</span><h1>Scan <em>history.</em></h1><p>Results from this browser session only. Sign-in and synced history can be enabled later.</p></div></div><div className="ss-panel ss-history-panel">{history.length ? history.map((h,i)=><button key={i} className="ss-history-row" onClick={()=>{setResult(h);setActive("checker");}}><span className={`ss-history-icon ${h.level}`}><FileSearch size={17}/></span><span><b>{h.verdict}</b><small>{h.summary}</small></span><strong>{h.score}/100</strong><ChevronRight size={16}/></button>) : <div className="ss-empty-history"><History size={28}/><b>No scans in this session yet</b><p>Your recent checks will appear here.</p><button className="ss-primary" onClick={()=>openChecker()}>Start your first check <ArrowRight size={15}/></button></div>}</div></>}
+          {active === "settings" && <><div className="ss-page-heading"><div><span className="ss-eyebrow">YOUR DATA, YOUR CHOICE</span><h1>Privacy & <em>settings.</em></h1><p>ScamShield is designed to collect as little personal information as possible.</p></div></div><div className="ss-panel ss-privacy-panel"><div><LockKeyhole size={22}/><span><b>Guest mode is active</b><small>No account is required to run a basic scam-pattern scan.</small></span></div><div><ShieldCheck size={22}/><span><b>Minimal scan storage</b><small>Raw pasted content is not written to your scan history by the local scanner.</small></span></div><div><Bell size={22}/><span><b>Alerts are not enabled</b><small>Connectors and notifications will require explicit opt-in before activation.</small></span></div><div><Upload size={22}/><span><b>Data deletion controls</b><small>Account-wide deletion will be available with account registration and synced history.</small></span></div></div></>}
+          {notice && <div className="ss-toast" role="status">{notice}<button onClick={()=>setNotice("")}><X size={14}/></button></div>}
+          <footer className="ss-footer"><span>© {new Date().getFullYear()} ScamShield. Built to help people stay safer online.</span><span><ShieldCheck size={13}/> Guidance, not a guarantee <span className="ss-footer-dot">•</span> Privacy first</span></footer>
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
